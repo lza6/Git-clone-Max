@@ -349,9 +349,12 @@ def main() -> int:
     # 创建或取已有 Release（非 dry-run 且不存在时）
     if rel is None and not args.dry_run:
         def _mkrel():
+            # b1j/Immutable Releases（2026-11-30 起开启）：发布后 tag/资产不可
+            # 增删改 —— 必须先建 draft、传齐资产、最后发布。发错包只能 bump
+            # 补丁版重发（docs/RELEASE_CHECKLIST.md §0）。
             r = repo.create_git_release(
                 tag=tag, name=f"Git-clone-Max {tag}", message=_build_body(),
-                draft=False, prerelease=False)
+                draft=True, prerelease=False)
             cur[0] = r
             return r
 
@@ -362,6 +365,23 @@ def main() -> int:
         except Exception as e:
             print(f"[FAIL] 创建 Release 失败：{e}")
             return 1
+
+    def _publish_draft_if_needed() -> bool:
+        """资产齐备后把 draft Release 发布（幂等：已发布的直接 True）。
+
+        Immutable Releases 语义：draft 阶段可传资产，published 之后资产不可变。
+        发布失败返回 False（Release 保持 draft，重跑本脚本会走幂等短路再发布）。
+        """
+        if rel is None or not bool(getattr(rel, "draft", False)):
+            return True
+        try:
+            _call("发布 Release（draft→published）", started,
+                  lambda: rel.update_release(draft=False))
+            print("[OK] Release 已发布（Immutable Releases 生效）")
+            return True
+        except Exception as e:  # noqa: BLE001
+            print(f"[FAIL] 发布 draft Release 失败：{e}（仍为 draft，可重跑本脚本）")
+            return False
 
     # 读取资产列表（存在时；dry-run 与上传路径共用，逐个网络阶段有进度）
     assets = []
@@ -416,6 +436,8 @@ def main() -> int:
             print(f"[SKIP] 远端已存在一致附件（{a.size} bytes），跳过上传")
             if PORTABLE_ZIP.exists() and not any(x.name == PORTABLE_NAME for x in assets):
                 _upload_portable(rel, started)   # 主产物一致仅缺便携包 → 补传便携包
+            if not _publish_draft_if_needed():
+                return 1
             print(f"[INFO] Release 页面：{rel.html_url}")
             return 0
 
@@ -478,12 +500,16 @@ def main() -> int:
         server_sha = hashlib.sha256(data).hexdigest()
     except Exception as e:
         print(f"[WARN] 服务端下载校验跳过：{e}")
+        if not _publish_draft_if_needed():
+            return 1
         print(f"[INFO] Release 页面：{rel.html_url}")
         return 0
 
     ok = server_sha == sha
     print(f"[{'OK' if ok else 'FAIL'}] 服务端 sha256={server_sha[:16]}… "
           f"{'一致' if ok else '不一致!'}")
+    if not _publish_draft_if_needed():
+        return 1
     print(f"[INFO] Release 页面：{rel.html_url}")
     return 0 if ok else 1
 
