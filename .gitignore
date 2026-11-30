@@ -32,7 +32,7 @@ workflow_status.md
 # G84-1：`参考的结果计划指南.md` 是**过程状态文件**，按工作流要求「未经允许不提交」。
 # 此前只登记了 workflow_status.md，漏了这一份 → b705df1 顺手把它 add 进索引，
 # 使 test_g79_repo_hygiene 的根目录卫生守卫变红（注释与索引状态互相矛盾）。
-参考的结果计划指南.md
+/参考的结果计划指南.md
 
 # Beads / Dolt files (added by bd init)
 .dolt/
