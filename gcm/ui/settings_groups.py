@@ -349,7 +349,7 @@ def _network_rows_credentials(owner: MainWindow, settings: Settings, f3: QFormLa
     # G38-3/4/6 网络兼容开关
     owner.ck_precheck = QCheckBox(tr("克隆前做远端可达性预检（10s）"))
     owner.ck_precheck.setChecked(bool(getattr(settings, "precheck_remote", False)))
-    owner.ck_precheck.setToolTip(tr("断网时 10s 内明确提示，不白等超时"))
+    owner.ck_precheck.setToolTip(tr("断网时 10s 内明确提示，不白等超时；开启后克隆前必先连源站，镜像前缀不生效"))
     owner.ck_precheck.stateChanged.connect(owner._save_precheck)
     f3.addRow(tr("远端预检："), owner.ck_precheck)
 

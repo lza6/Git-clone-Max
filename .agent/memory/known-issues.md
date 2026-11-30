@@ -58,7 +58,7 @@ owner: memory-keeper
 | 6 | 英文模式 tr 键回退中文（历史登记 58 键） | **已复核（2026-11-05 Rev14 收尾轮，真实运行）**：`set_language("en")` + 真实建窗，页签已显示 `Download Center / Repos / Settings & Log`，窗口标题已英文；**已全部闭环（2026-11-08 复核）**：按钮 0 残留（Rev14 已迁 tr()）；菜单项 11 条缺 EN 字典 key 已补齐（带 `…` 后缀的 key 与字典不带后缀的旧 key 不匹配是根因）。EN 模式真实建窗扫描：按钮/标签/复选框/菜单**零中文残留** |
 | 7 | ~~MCP `clone_batch` 在 stdio 循环里同步跑子进程（timeout=3600），最长 1 小时无 progress、不可取消~~ | **已闭环（Rev14 复核，代码为准）**：`gcm/mcp_jobs.py` 已存在，`clone_batch(async=true)` + `job_status` 轮询 + `job_cancel` 杀进程树（`mcp_server.py:108,119,219` 有工具声明与使用指引）。原登记指向的 `mcp_server.py:288-294` 已不是同步长跑路径 |
 | 8 | ~~`backup_to()` 备份非原子：`wal_checkpoint(TRUNCATE)` + `shutil.copy2`，无 tmp+replace/无覆盖保护/无 `quick_check`~~ | **已闭环（Rev14 复核，代码为准）**：实现已抽到 `gcm/db/backup.py`（G84-10 强化），顺序是 checkpoint → tmp → fsync → **先 `quick_check` 再 `os.replace`**，失败清理 tmp 并上抛。UI 文案「原子写 + quick_check 校验」与实现一致（`settings_actions.py:186-189`） |
-| 9 | ~~管理页「健康 5/5」无解释（ToolTip 只挂 col 0/2/3/4）~~ | **已闭环（Rev14 复核）**：`manage_model.py:216-221` 已给 col 6（健康分口径：近 20 次成功率 50% + 陈旧度 25% + 冲突惩罚 25%）与 col 7（大小未算出的原因）挂 `ToolTipRole`。**仍未做**：`mirror_used`/`degrade_path` 只到 CLI、GUI 看不到 |
+| 9 | ~~管理页「健康 5/5」无解释（ToolTip 只挂 col 0/2/3/4）~~ | **已闭环（Rev14 复核）**：`manage_model.py:216-221` 已给 col 6（健康分口径：近 20 次成功率 50% + 陈旧度 25% + 冲突惩罚 25%）与 col 7（大小未算出的原因）挂 `ToolTipRole`。**镜像字段可视化已闭环（Rev19 起）**：`progress_table.py:617-637` 将 `mirror_used`/`degrade_path` 写入状态格 tooltip 与「本次」列可见后缀 |
 
 ## Rev14 收尾轮新发现（2026-11-05，全部有真实运行证据）
 
@@ -107,7 +107,12 @@ owner: memory-keeper
 
 ## 未闭环功能
 
-（当前无。所有登记项均已关闭或判定不适用。）
+| # | 事项 | 级别 | 来源 |
+|---|------|------|------|
+| F5 | 进度表「本次」列的百分比文字以整列矩形居中绘制（`progress_delegate.py:90` `drawText(rect, AlignCenter)`），与其他百分比展示的位置口径不一致 | P3 | doc-auditor 2026-11-30（源自 `docs/验收与缺口盘点-2026-11-05.md`，从未声称已修） |
+| B.2 | 下载页缺 `#pageTitle` 分组标题（设置/统计/引导/详情四页已有，下载页未见）；页面层级 h1/h2 未全量落地 | P3 | 同上 |
+
+（2026-11-30 计划文档审计第二轮登记：两项均为 P3 视觉项，不阻塞发布；触碰对应布局时顺手收敛。）
 
 ## Rev16 B4 复核（2026-11-13）
 

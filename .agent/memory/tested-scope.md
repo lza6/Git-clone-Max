@@ -19,7 +19,7 @@ owner: Verifier
 | 视觉 | 截图审计 + `pixel_diff` | 40 张 exit 0；6 项差异逐条归因（B4 预期 2 / 新增 2 / 随机数据噪声 2） |
 | 基准 | `bench_resize` / `bench_scale` | over_budget 0 · late_moves 0；3000 仓 list 14.88ms / prune@10万 238ms |
 | CI | run 46346805490 / 46348486887 | 均 success（三平台 + slow + e2e + perf） |
-| Release | publish + 独立下载复验 | 服务端与本地 sha 双重一致；下载 exe 真实启动 4809ms |
+| Release | publish + 独立下载复验 | 服务端与本地 sha 双重一致；下载 exe 真实启动 4842ms（证据 `evidence/v9250-health-release.json`） |
 
 > 详细证据:`docs/验证记录-2026-11-30-Rev23.md` · `evidence/rev23-b4b5.json` · `evidence/v9250-health.json`。
 

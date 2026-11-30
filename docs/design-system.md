@@ -11,6 +11,8 @@
 - **无阴影**：Qt QSS 不支持 `box-shadow`；层次用 1px 边框 + 1px 顶边 `glow` 内嵌高光表达。
 - **形状编码**：状态不只靠颜色；禁止 `✓ ✕ ⚠ ⊘` 等字符（微软雅黑缺字形会变 tofu）。
 
+交互行为原则（十原则 R 编号、术语表、缺口索引）见 `docs/usability-guidelines.md`；本文只管视觉 token，不重复。
+
 ## 2. 颜色
 
 四套主题，键集合必须完全一致（守卫 `tests/test_g75_visual_system.py`）：

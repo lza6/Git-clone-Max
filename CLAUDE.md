@@ -33,6 +33,7 @@
 | 某个节点本轮的真实命令与输出 | `evidence/<节点ID>.json` |
 | 可复用的代码范式 | `docs/code-gems.md`（单写者/原子写/redact/批聚合/流控/注入时钟/契约/纯校验） |
 | 设计 token / 色板 / 排版 / 组件规则 | `docs/design-system.md`（Rev15 起唯一活文档） |
+| UI 可用性规则（十原则 R 编号 / 缺口索引 / 术语表） | `docs/usability-guidelines.md`（2026-11-30 升格） |
 | agent 接入契约（CLI/MCP/HTTP schema、退出码、打码规则） | `docs/agent-contract.md` |
 | 数据模型 / 迁移链 / 跨进程锁 | `docs/data-model.md` |
 | 历次验证证据与审计报告 | `docs/验证记录-*.md` + `docs/reports/` |

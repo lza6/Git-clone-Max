@@ -40,3 +40,13 @@
   - 第一轮（commit `efc4155`）：HEAD 全闸门复验（快集 2447 / 截图 38 / DRIFT 0）；计划文档 4 份保留零删除；开放项仍为 beads `13k`/`cuz` + B4/B5。
   - 第二轮（commit `0e9f148`，CI `45721180075` 三平台绿）：修 2 个发布后真问题——线程 hook 违背 CPython 语义误记 SystemExit；`exc_dump`「Qt 消息归档」文档谎 → 注入式 `install_qt_message_handler`（qFatal 遗言在 abort 前落盘）。终态快集 **2451 例 0 失败 / 81%**；GUI 启动冒烟 `MAIN_RC=0`（qt[WARN] 真实落盘）。`changelog.d/` 4 条碎片待下个版本聚合。
   - 外部扫描第二轮：Q1 落地；S1 SignPath → beads `q0j`、R1 Immutable Releases → `b1j`、L1 app.log 字段 → `7bo`。
+
+## 2026-W49（2026-11-30 ~ 2026-12-06）
+
+- **2026-11-30 · Rev23：计划书 B4/B5 收官 + v9.25.0 发布**
+  - 内容：B4 启动组 9 复选框两列等宽网格（否决「四项一行」，G74 实测 1024 裁切；D49）；B5 工具菜单「过滤进度…」复用 progress_filter，折叠态可用（D50）；6 条 changelog 碎片聚合（含 Rev22 收菜轮 4 条）。
+  - 验证：快集 2458（收口前；shipped 2459，绿证 CI 46346805490）/ coverage 81% / 慢集 exit 0 / 截图 40 张 exit 0 / health smoke 2305ms / CLI 契约 exit 2 / bench over_budget 0。
+  - 发布：commit `fe28176` → tag `v9.25.0` → Release（服务端 + 独立下载 sha 双验；下载 exe 启动 smoke 4842ms 落盘）；回填 `0c70a26`、审计 `b9e3fab`；CI run 46346805490 / 46348486887 / 46353734793 全绿。
+  - 计划文档：`计划书/UIUX与前端架构审查计划-20261126.md` B1–B5 全闭环 → 归档 `docs/archive/plans/20261130/` 后删除；尼尔森设计规范保留原地。
+  - 审计：发布证据链复审（reviewer）2 Required + 3 建议全收口；`rules.md` §3 新增「数字必须可回源、复验必须落盘」；backlog `docs/plans/agent-backlog-20261130.md`（9 条一手文档来源，Top3 = core.longpaths / faulthandler / MCP 2026-07-28）。
+  - **计划文档闭环审计第二轮**（doc-auditor 子代理独立审计 + 主控复核）：4 份候选文档全保留、可安全删除清单为空；3 处真实缺陷收口（审计快照 Rev7 引用更正 20261104→20261103、真机清单 prune 步骤改 CLI 口径、known-issues #9 过期尾注清除）；F5/B.2 两个 P3 登记入 known-issues；beads 新增 `3lu`（全项目逐行审计需用户决策）。尼尔森规范升格入库 `docs/usability-guidelines.md`：R5-5 预检↔镜像互斥说明实装（tooltip + zh/en 字典 + changelog 碎片）、U-2/U-3/U-16 缺口索引闭环、基线刷新 9.25.0。记录 `docs/计划文档审计-2026-11-30.md`；HTML 报告 §9 + 测验 12/12。

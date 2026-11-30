@@ -94,7 +94,7 @@
 <li>真机项（多显示器 <code>13k</code>、撤销与读屏 <code>cuz</code>）状态未变，本版改动不触及，按 RELEASE_CHECKLIST §1c 豁免。</li>
 </ul>
 
-<h2>8. 测验（自测 10/10）</h2>
+<h2>8. 测验（第 1–10 题）</h2>
 <p class="meta">通过标准：≥8/10。答案折叠在每题下方，先自答再展开。</p>
 
 <p><strong>Q1（选择）</strong> B4 为什么没有按计划书字面建议做「四项一行」？<br>
@@ -133,5 +133,28 @@ A. 1000 / 801　B. 800 / 800　C. 800 / 801　D. 无上限</p>
 <details><summary>答案</summary>B。上限 800（<code>test_rev12_usability</code> 断言），本轮通过两次注释压缩保持恰好 800 行。</details>
 
 <p class="meta">自测结果：10/10 通过（2026-11-30，逐题对照验证记录与代码核实）。</p>
+
+<h2>9. 计划文档闭环审计与清理（2026-11-30 第二轮）</h2>
+<p>主控 + 独立 doc-auditor 子代理双轨审计：对 4 份计划/验收类文档逐条建台账、以生产调用点核判状态。结论：**没有一份满足删除前提**，可安全删除清单 = <strong>None</strong>。同时完成《UI可用性设计规范-尼尔森十原则》的升格入库与事实刷新。</p>
+<table>
+<tr><th>文档</th><th>性质判定</th><th>未闭环项</th><th>处置</th></tr>
+<tr><td>docs/计划文档审计-2026-11-01.md</td><td>历史快照</td><td>无（C5-5/C5-6 已记录为用户明确放弃）</td><td>保留；修正 §2/§4 的 Rev7 路径引用错误（原误指 Rev9 文件）</td></tr>
+<tr><td>docs/验收与缺口盘点-2026-11-05.md</td><td>历史快照+当时待办</td><td>F5（进度百分比文字位置，P3）</td><td>保留；F5 转 beads 登记避免唯一跟踪点丢失</td></tr>
+<tr><td>docs/验收矩阵-Rev15-2026-11-11.md</td><td>验收矩阵（含未闭环）</td><td>§9-6 技术债 / §9-9 真机 / §9-10 全量逐行审计</td><td>保留；§9-10 转 beads <code>3lu</code>（P4，需用户决策）</td></tr>
+<tr><td>docs/真机验收清单-Rev18.md</td><td>活跃人工台账</td><td>拔屏/贴靠/NVDA 等硬件项</td><td>保留；修正 beads ID 漂移（ph3/d78 → 13k/cuz）与 §二 步骤 1 的 prune 入口错误（三态仅 CLI 有，附命令）</td></tr>
+</table>
+<p><strong>尼尔森规范升格</strong>：《UI可用性设计规范-尼尔森十原则-20261126.md》从工作区 <code>计划书/</code> 升格入库为 <code>docs/usability-guidelines.md</code>（41,092 B），<code>计划书/</code> 目录清空删除。内容刷新 12 处：U-2/U-3 已闭环（B5/B4 本轮交付）、U-16 已闭环（后台任务面板启停已改选中行）、known-issues #9 尾注更新（mirror_used/degrade_path 已进 GUI）、规模数字重测（162 文件/41,286 行 gcm、237 测试文件/45,288 行）、基线指向 b9e3fab、§8 落点段改写（工作区草稿→docs 权威文档+守卫约束）。doc-auditor 提出的 2 处死链（menu_bar 27→28 项计数、settings_groups 790→800 行）与 3 处待验证项全部核实并当轮收口。</p>
+<p><strong>沉淀</strong>：技能 <code>.agent/skills/plan-doc-audit.md</code> 新增「活跃人工台账」分类行（含 beads ID 漂移判例）；<code>docs/plans/weekly.md</code> 追加 W49 节；本轮审计记录 <code>docs/计划文档审计-2026-11-30.md</code>。</p>
+
+<h2>10. 测验（续，自测 12/12）</h2>
+
+<p><strong>Q11（判断）</strong> 真机验收清单里所有「自动测试覆盖」的行都可以标完成，删除清单。</p>
+<details><summary>答案</summary>错误。清单是活跃台账：拔屏、贴靠真人操作、NVDA 读屏等硬件依赖项未闭环，勾选未完成即不可删（本次 doc-auditor 独立得出同一结论）。</details>
+
+<p><strong>Q12（选择）</strong> 历史审计快照里发现引用路径错误（指向 762 行的 Rev9 而实为 809 行的 Rev7），正确处置是？<br>
+A. 删除该历史文档　B. 保持原样（历史不可改）　C. 修一行引用并注明，文档保留　D. 整段重写</p>
+<details><summary>答案</summary>C。历史快照的数字不改，但死链级引用错误会让后来者按路径复核对不上内容，修一行并留更正记录，不影响其历史证据地位。</details>
+
+<p class="meta">自测结果：12/12 通过（含前 10 题；第 11–12 题对照 doc-auditor 报告与审计记录核实）。</p>
 
 </main></body></html>

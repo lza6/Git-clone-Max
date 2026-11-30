@@ -92,7 +92,7 @@ EN = {
     '登记自建主机后，短格式 `mygit.example.com/a/b` 可直接解析为 HTTPS 克隆地址': 'After registering self-hosted hosts, short `mygit.example.com/a/b` resolves to HTTPS clone URLs',
     '常用主机：': 'Custom hosts:',
     '克隆前做远端可达性预检（10s）': 'Pre-check remote reachability before clone (10s)',
-    '断网时 10s 内明确提示，不白等超时': 'Report offline within 10s instead of waiting for timeout',
+    '断网时 10s 内明确提示，不白等超时；开启后克隆前必先连源站，镜像前缀不生效': 'Report offline within 10s instead of waiting for the timeout; mirrors are bypassed because precheck always contacts the origin first',
     '远端预检：': 'Remote precheck:',
     '浅克隆只拉目标分支（--single-branch）': 'Shallow clone target branch only (--single-branch)',
     '浅克隆时减少 refs 传输量；增量更新兼容': 'Reduces refs transfer for shallow clones; incremental-update compatible',

@@ -16,6 +16,7 @@ owner: Auditor
 | 2026-10-24 晚 | **G79b 终局审计**（独立复验 G79 + 全量验收项真跑）：全量验证矩阵 19 项、3 个只读子代理（计划文档闭环 / G79 全轮 diff 审查 / 伪闭环与文档漂移扫描） | G79 第一批确实闭环，但**证据纪律有两处折扣**（慢集绿灯无持久化留档；`CLAUDE.md` §6 的 GC 过期结论未连带清理）；额外抓出 3 处真实缺陷：紧凑布局孤儿「编辑」按钮且被拉成 652px 通栏（含守卫只断言 1 条）、`test_check_latest_no_exe_asset` 同版本分支语义退化、`CLAUDE.md` GC 处置与代码矛盾 → 全部修复并变异实验红→绿；T-44/P2-9/v9.13 降级为「已过时（前提不成立）」 | `docs/验证记录-2026-10-24-G79b终局审计.md`、`evidence/G79b-final-audit.json`、`reports/change-report-2026-10-24-g79b.html`、`workflow_status.md` §30 |
 | 2026-11-14 ~ 11-26 | Rev14–Rev22 各轮（引用环/无障碍/四轨验收/调度账本/崩溃归因等） | 各轮结论与证据登记于逐轮 `docs/验证记录-*.md`，不在此表复述（避免双重事实源） | `docs/验证记录-2026-11-*.md` 系列 |
 | 2026-11-30 | **Rev23 终局审计轮**：UIUX 计划 B4/B5 落地 + v9.25.0 发布 + 技能与记忆复核 + 外部实践 backlog（explorer 子代理）+ 发布证据链复审（reviewer 子代理） | B4/B5 闭环（独立审查 Approve，3 建议收口）；发布链证据全部交叉一致（CI 双 run success / Release 服务端与独立下载 sha 双验 / 下载 exe 真实启动）；无 P0/P1 | `docs/验证记录-2026-11-30-Rev23.md`、`evidence/rev23-b4b5.json`、`reports/change-report-20261130.html` |
+| 2026-11-30 | **计划文档闭环审计第二轮**（doc-auditor 子代理独立审计）：4 份候选文档（计划文档审计-2026-11-01 / 验收与缺口盘点-2026-11-05 / 验收矩阵-Rev15 / 真机验收清单-Rev18）逐条建台账 + 抽样回源 | 4 份**全部保留**，可安全删除清单 = None（历史快照 ×3 + 活跃人工台账 ×1）；3 处真实缺陷当轮整改（Rev7 归档路径/行数引用错、真机清单 prune 步骤仅 CLI、known-issues #9 尾注过期）；尼尔森规范死链清零并升格 `docs/usability-guidelines.md`（R5-5/U-16/U-2/U-3 状态同轮同步，缺口索引清零，剩 beads 真机项） | `docs/计划文档审计-2026-11-30.md`、`docs/usability-guidelines.md`、HTML 报告 §9（测验 12/12） |
 
 ## 审计方法沉淀
 
