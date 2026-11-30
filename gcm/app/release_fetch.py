@@ -239,10 +239,14 @@ def download_asset(asset: ReleaseAsset, dest_dir: str | Path,
                 http.client.RemoteDisconnected):
             # 网络类错误退避重试（独立复审 MAJOR-1 修复：URLError/HTTPError/
             # TimeoutError 都是 OSError 子类，必须放在 OSError **之前**，否则
-            # 本分支 100% 不可达、_NET_RETRIES 成死代码）。末次仍失败 → 抛出
-            #（上层用 classify_error 语义给用户可读提示）。
+            # 本分支 100% 不可达、_NET_RETRIES 成死代码）。
+            # Rev24 审计修复：末次失败必须抛出 —— 原实现只在 attempt < 重试数
+            # 时 sleep、末次静默落穿，随后 os.replace 把一个截断的 .part
+            # 当成功产物返回（或在没有 .part 时抛 FileNotFoundError）。
             if attempt < _NET_RETRIES:
                 time.sleep(_RETRY_DELAYS[min(attempt, len(_RETRY_DELAYS) - 1)])
+            else:
+                raise
         except OSError:
             # 本地 IO 错误（磁盘满/权限）不重试 —— 与网络错误分离（web-crawler 语义）。
             # .part 保留：续传语义下重跑从已写字节继续，删除反而丢进度。

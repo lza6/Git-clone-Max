@@ -324,3 +324,15 @@ AST 只统计 `Attribute` / `Name` / `getattr(obj, "名字")`，注释与字符�
   在任意窗口高度可达，故入口挂「工具 → 过滤进度…」（弹输入框预填当前过滤词，留空
   确认清除）。复用 `progress_panel.progress_filter` 与既有 200ms 防抖链路；不引入
   QWidgetAction 内嵌输入框（菜单内编辑交互别扭且成本高）。
+- **D51 定时队列一次 tick 至多启动一批**：引擎单实例，连续 launch 会让第二批
+  `discard()` 掉第一批（静默取消+表格覆盖）。未抢占的到点队列保持未 claim，引擎
+  空闲后的下个 tick 补跑。守卫 `TestQueueRunnerSingleBatch`。
+- **D52 host 退避只由可重试失败抬升**：`classify_error().retryable` 为唯一判据；
+  404/403/磁盘满/平台限制与 host 健康无关，不得连带惩罚同 host 正常仓库
+  （`_host_backoff_signal`，接线级守卫进 test_rev24_fixes）。
+- **D53 MCP 升到 2025-06-18（同代协商），不实现 2026-07-28 无状态 dual-era**：
+  新版删除 initialize、要求 server/discover+resultType+per-request _meta；在没有任何
+  在用 modern 客户端可实测前不写（不为未验证需求写代码）。已铺垫：未知方法回
+  -32601 使 modern 客户端探测即时回退。触发条件记录在 backlog/report。
+- **D54 bulk（扫描/导入）不回写 last_sync_at**：只有引擎同步刷「最近同步」；
+  重扫不得把「从未同步」洗成「刚同步」（R1 评审采纳）。

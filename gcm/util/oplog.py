@@ -168,8 +168,10 @@ class OpLog:
             id=uuid.uuid4().hex[:16],
             ts=time.time(),
             action=action,
-            target=str(target),
-            summary=str(summary),
+            # summary/target 与 before 同级出站：prune 的 summary 会拼 URL（可能
+            # 带凭据），台账要能被分享/进诊断包，一律过打码
+            target=_redact_deep(str(target)),
+            summary=_redact_deep(str(summary)),
             before=_redact_deep(dict(before or {})),
             undoable=1 if undoable else 0,
             batch_id=str(batch_id),

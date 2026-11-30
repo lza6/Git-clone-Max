@@ -143,6 +143,7 @@ def build_oplog_dialog(owner: Any) -> Any:
     oplog = getattr(owner, "oplog", None) or default_oplog(getattr(owner, "data_dir", "."))
     dlg = QDialog(owner)
     dlg.setWindowTitle(tr("操作历史"))
+    dlg.chosen_id = ""   # 用户点了某条记录的「撤销」时填入其 oplog id
     dlg.resize(560, 420)
     outer = QVBoxLayout(dlg)
     outer.setContentsMargins(14, 14, 14, 14)
@@ -176,7 +177,14 @@ def build_oplog_dialog(owner: Any) -> Any:
         btn = QPushButton(tr("撤销"), line)
         btn.setEnabled(can_undo(rec))
         btn.setProperty("oplog_id", rec.id)
-        btn.clicked.connect(dlg.accept)   # 只关闭，真正的撤销交给主窗（单点执行）
+
+        def _choose(_checked=False, _rid=rec.id):
+            # Rev24 审计修复：原实现只 connect(dlg.accept)，按钮永远"只关窗"，
+            # 撤销从不执行（全仓无第二处读取 oplog_id）。选中 id 交给调用方执行。
+            dlg.chosen_id = _rid
+            dlg.accept()
+
+        btn.clicked.connect(_choose)
         h.addWidget(btn, 0)
         col.addWidget(line)
     col.addStretch(1)

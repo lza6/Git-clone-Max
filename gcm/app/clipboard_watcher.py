@@ -85,7 +85,9 @@ class ClipboardWatcher(QObject):
         if not text.strip():
             return
         for m in _URL_RE.finditer(text):
-            url = m.group(0)
+            # 尾随标点不属于 URL：markdown 链接 `[x](https://github.com/a/b)`、
+            # 中英句读 `…/b)。` 会把 `)`/`。` 吞进匹配串 -> 解析出脏 repo 或误丢。
+            url = m.group(0).rstrip(".,;:!?)]}'\"。，；：！？）、】》")
             # 过滤图片/网页资源类误报（以常见静态后缀结尾的忽略）
             low = url.lower().split("?")[0]
             if low.endswith((".png", ".jpg", ".jpeg", ".gif", ".svg", ".css", ".js", ".ico")):

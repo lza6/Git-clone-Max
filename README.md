@@ -1,7 +1,7 @@
 # Git-clone-Max
 
 > GitHub 仓库批量并行下载 / 增量更新 / 入库追踪 的桌面工具（PyQt6）。
-> **当前版本：v9.25.0** · 逐版本历史见 `gcm/__init__.py` 的 `__changelog__`。
+> **当前版本：v9.26.0** · 逐版本历史见 `gcm/__init__.py` 的 `__changelog__`。
 > **v5.0：多平台直克隆** — GitLab / Gitee / Codeberg / Bitbucket / 自建主机（HTTPS/SSH/短格式/子组）同样支持。
 > 克隆目录一律 `host__作者__仓库`（GitHub 为 `作者__仓库`），本地改动永不覆盖。
 
@@ -104,6 +104,8 @@ uv run python -m gcm --portable
 | 响应式窗口 | 1024/1280/1440 三档逻辑断点；主操作区常驻；快捷填充横向滚动；管理/设置窄屏分行；对话框按屏幕 90%×85% 自适应；100%–200% DPI |
 | 进度表性能 | 进度列 delegate 自绘（500 行不创建 500 个 QProgressBar）；250ms 合批；批量插行关排序 |
 | 可靠性 | token 加密落盘（有 DPAPI/keyring 时真加密；否则可逆混淆并在日志显式告警）、单实例锁（**第二启动会唤醒并聚焦首个窗口，可携带 URL 参数**）、全局异常兜底 `error.log`、settings 备份恢复、数据库自动迁移备份、**启动失败恢复对话框**（打开数据目录 / 导出诊断包 / 重置设置先备份） |
+| 崩溃取证 | 原生崩溃（访问违例/段错误）落 `crash.log`（faulthandler，含全部线程栈）；与 `error.log` 分离——崩溃现场直写文件描述符、来不及打码，故该文件**不进诊断包**；`qFatal`（0xC0000409）仍由 Qt handler 留最后一行遗言 |
+| Windows 长路径 | clone / 弱网降级链 / 子模块 / 合并检出全链路 `-c core.longpaths=true`：全路径超 260 字符的仓库不再 `Filename too long` 克隆失败 |
 | prune 三态 | 远端已删除的仓库可安全清理：`--no-clean` 只报告（默认）· `--prune` 清 DB 记录 · `--prune-untouched` 连本地目录一起删。**excluded（黑名单）仓库任何模式都不删**；只处理最近一次同步报「Repository not found」的仓库；删除前过**系统路径护栏**（盘根/系统目录/用户主目录等一律拒绝，拒绝项保留 DB 记录）；每次删除写操作台账（不可撤销）。GUI 无此功能，属 CLI/agent 高级操作 |
 | git 命令记录 | 失败汇总 →「git 命令记录…」回看最近执行的 git 命令与输出尾部（已脱敏，最近 500 条，双击看全文）—— 失败不再只有一行摘要 |
 | 预览差异表 | 下载页「预览…」弹表逐行看这批的**将克隆/将更新/删除重建/被占/重复/无效**与原因（与 `--dry-run` 同一实现） |
@@ -113,6 +115,7 @@ uv run python -m gcm --portable
 | 从清单导入 | 下载页「导入清单…」直接读 README / awesome 清单 / 收藏页文本，抽出仓库地址去重后填入；编码自动回退（utf-8 → gb18030），不是仓库的链接会**回显条数**而不是静默丢弃 |
 | 备份数据库 | 设置页一键把 `repos.db` 备份到数据目录 `backups/`：原子写 + `quick_check` 校验，**不会产生半个坏文件** |
 | MCP 长任务 | `clone_batch` 支持 `async`：立即返回 `job_id`，用 `job_status` 查、`job_cancel` 取消（杀整棵进程树）；不再让 agent 干等一小时。另提供 5 个只读资源（`gcm://status` / `gcm://repos` / `gcm://history` / `gcm://report/markdown` / `gcm://catalog`）与 2 条提示词 |
+| MCP 结构化输出 | `initialize` 支持 `2025-06-18`/`2025-03-26` 版本协商；`list_repos`/`search_repos`/`status` 声明 `outputSchema` 并双写 `structuredContent`（content 文本与结构化值同源）；所有工具结果带规范必填 `content`；未知方法回 `-32601`（新版客户端探测即时回退 initialize）。2026-07-28 无状态协议暂未实现（无在用客户端可实测） |
 | 齿条与批次总览 | 顶部状态条用自绘**齿条**显示最近 24h 的成功/失败**趋势**（5 分钟一档 sparkline，不弹窗就能看出"今天是不是变差了"）+ 批次总览条（排队/开始/完成/失败/耗时） |
 | 半成品检出 | 目录里只有 `.git`、没有工作树（克隆中断的典型残留）会被判为**半成品**并给出「修复/重新克隆」入口，而不是当成"已存在"直接跳过 |
 | 日志过滤与体检 | 日志关键字过滤（实时跟随 + 高亮）；仓库详情可对单个仓库跑 `git fsck` 体检与 `count-objects`，回答"这个库是不是坏了" |
@@ -163,7 +166,7 @@ Git-clone-Max/
 ├── skills/                  agent 技能包（gcm-clone/archive/report/diag/resume，各含 SKILL.md）
 ├── scripts/                 启动器（bat/ps1）+ E2E 冒烟 / 健康检查 / 发布 / 基准 / CI 快集
 ├── docs/                    架构 / ADR / 数据模型 / agent 契约 / SOP / 发布清单
-├── tests/                   单元 + 集成 + 真实 git E2E（237 个测试文件）
+├── tests/                   单元 + 集成 + 真实 git E2E（238 个测试文件）
 ├── requirements.txt         运行时依赖（PyQt6）
 └── pyproject.toml           项目元数据 + ruff / mypy 配置
 ```
@@ -282,9 +285,9 @@ python -m coverage run --source=gcm -m unittest discover -s tests
 ## 发布
 
 ```bash
-git tag v9.25.0   # 示例；发版时替换成当次版本（守卫会校验文档里的版本号）
+git tag v9.26.0   # 示例；发版时替换成当次版本（守卫会校验文档里的版本号）
 git push origin main --tags
-python scripts/publish_release.py --tag v9.25.0   # 自动上传 exe 到 GitHub Release
+python scripts/publish_release.py --tag v9.26.0   # 自动上传 exe 到 GitHub Release
 ```
 
 ## License

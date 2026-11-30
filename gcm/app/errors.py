@@ -146,11 +146,17 @@ _AUTH_KEYWORDS = (
     "could not read username", "access denied", "permission denied",
     "not authorized", "bad credentials", "invalid token",
     "support for password authentication was removed",
+    # 中文产线文案：直接引用分类文案标题（同文件单一事实源，不新增字面量 ——
+    # service 的中文摘要经本分类器判类后落库，下游再次分类时靠这条闭环，
+    # 否则 403 会被中文摘要洗成可重试网络错误）
+    _CATEGORY_TEXT[CAT_AUTH][0],
 )
 _NOT_FOUND_KEYWORDS = (
     "repository not found", "not found", "does not appear to be a git repository",
     "could not read from remote repository", "please make sure you have the correct access rights",
     "remote: not found",
+    # 中文产线文案（同上；prune 的 remote_gone 判定按非 ASCII 条目引用它）
+    _CATEGORY_TEXT[CAT_NOT_FOUND][0],
 )
 _RATE_LIMIT_KEYWORDS = (
     "too many requests", "rate limit", "rate-limit",

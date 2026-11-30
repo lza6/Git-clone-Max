@@ -26,11 +26,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..app.errors import _NOT_FOUND_KEYWORDS  # 中文产线文案单源（"仓库不存在"）
 from ..i18n import tr
 from ..util.oplog import OpLog
 from ..util.path_guard import deletion_refusal
 
-_REMOTE_GONE_MARKERS = ("repository not found", "remote: not found")
+# 英文 marker 是历史数据/手工夹具；中文取自分类器的关键词表（错误文案的
+# 单一事实源）—— 否则 service 落库的中文摘要永远匹配不到，prune 0 命中。
+_REMOTE_GONE_MARKERS = ("repository not found", "remote: not found", *(
+    k for k in _NOT_FOUND_KEYWORDS if not k.isascii()))
 
 
 def is_remote_gone(history_rows: list[dict[str, Any]]) -> bool:

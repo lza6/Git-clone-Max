@@ -39,6 +39,13 @@ from .util.redact import redact, redact_row
 _MCP_DISABLED_RC = 3  # 与 gcm/cli.py ECODE_MCP_DISABLED 一致
 _SENSITIVE_COLS = ("token", "host_tokens", "ssh_key", "url")
 
+# B5：wire 契约（版本协商 / outputSchema / CallToolResult 构造）见 mcp_contract。
+from .mcp_contract import (  # noqa: E402  (紧跟常量区, 与工具定义同屏)
+    REPOS_OUTPUT_SCHEMA,
+    STATUS_OUTPUT_SCHEMA,
+    SUPPORTED_PROTOCOL_VERSIONS,
+    tool_result,
+)
 
 # 批次①：ToolAnnotations 四件套常量（对齐 modelcontextprotocol/servers 口径）。
 # 只读工具：readOnly+幂等、不触外网；clone_batch 触外网但非破坏性；
@@ -96,6 +103,7 @@ _TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {"host": {"type": "string", "description": "host 过滤（如 github.com）"}},
         },
+        "outputSchema": REPOS_OUTPUT_SCHEMA,
     },
     {
         "name": "search_repos",
@@ -106,6 +114,7 @@ _TOOLS: list[dict[str, Any]] = [
             "properties": {"query": {"type": "string", "description": "搜索关键字"}},
             "required": ["query"],
         },
+        "outputSchema": REPOS_OUTPUT_SCHEMA,
     },
     {
         "name": "export_report",
@@ -124,6 +133,7 @@ _TOOLS: list[dict[str, Any]] = [
         "annotations": _ANN_RO,
         "description": "读取全局统计概览（仓库数/同步次数/成功失败，只读）",
         "inputSchema": {"type": "object", "properties": {}},
+        "outputSchema": STATUS_OUTPUT_SCHEMA,
     },
     {
         # G84-13：异步作业的状态查询（只读，任何时候都可用）
@@ -213,6 +223,10 @@ _PROMPTS: list[dict[str, Any]] = [
 ]
 
 
+#: 空数据目录的报表文案（资源出口与 export_report 工具共用同一份）
+_EMPTY_REPORT_MD = "# Git-clone-Max 报表\n\n暂无数据（该数据目录还没有仓库记录）。\n"
+
+
 def _resource_read(uri: str, data_dir: Path) -> dict[str, Any]:
     """读取一个 `gcm://` 资源，返回 MCP `resources/read` 的 contents 条目。
 
@@ -249,7 +263,7 @@ def _resource_read(uri: str, data_dir: Path) -> dict[str, Any]:
         if uri == "gcm://report/markdown":
             if isinstance(db, _EmptyDB):
                 return {"uri": uri, "mimeType": "text/markdown",
-                        "text": "# Git-clone-Max 报表\n\n暂无数据（该数据目录还没有仓库记录）。\n"}
+                        "text": _EMPTY_REPORT_MD}
             import tempfile
 
             from .reports import export_markdown
@@ -353,6 +367,12 @@ def _error(msg_id: Any, code: int, message: str) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": redact(message)}}
 
 
+def _tool_result(msg_id: Any, payload: dict[str, Any],
+                 structured: bool = False) -> dict[str, Any]:
+    """tools/call 结果包装（构造细节与理由见 mcp_contract.tool_result）。"""
+    return _result(msg_id, tool_result(payload, structured))
+
+
 def _sanitize_row(row: dict[str, Any]) -> dict[str, Any]:
     """剔除敏感列，并对**所有文本值**打码（G80-B1：message/detail 也要打码）。"""
     if not isinstance(row, dict):
@@ -394,7 +414,10 @@ class _EmptyDB:
         return []
 
     def stats_overview(self) -> dict[str, Any]:
-        return {"total_repos": 0, "total_syncs": 0, "success": 0, "failed": 0}
+        # 键与 Database.stats_overview 同名（此前 success/failed 与真实库的
+        # success_syncs/failed_syncs 不一，空库与有库对同一工具返回两种形状）
+        return {"total_repos": 0, "total_syncs": 0, "success_syncs": 0,
+                "failed_syncs": 0, "by_host": {}}
 
     def close(self) -> None:
         return None
@@ -534,8 +557,22 @@ def _run_sync_clone(msg_id: Any, data_dir: Path, body: str) -> dict[str, Any]:
     except ValueError:
         payload = {"error": {"code": -32603, "message": "克隆输出非 JSON",
                              "redacted": redact(proc.stdout or "")}}
-    return _result(msg_id, {"clone_result": payload,
-                            "cli_exit_code": proc.returncode})
+    return _tool_result(msg_id, {"clone_result": payload,
+                                 "cli_exit_code": proc.returncode})
+
+
+def _handle_export(msg_id: Any, db, args: dict[str, Any]) -> dict[str, Any]:
+    """export_report 分支（从 _handle_call 抽出，守函数 100 行预算）。"""
+    if isinstance(db, _EmptyDB):
+        # 空数据目录没有 repos.db：_export_report 依赖 db.path，直接放行会抛
+        # AttributeError（level-3 工具错误）。空态像资源出口一样可预期 ——
+        # 返回同一份空报表文案（_EMPTY_REPORT_MD 单源），而不是报错。
+        return _tool_result(msg_id, {"message": _EMPTY_REPORT_MD.strip()})
+    fmt = str(args.get("format") or "csv")
+    if fmt not in ("csv", "markdown"):
+        return _error(msg_id, -32602, f"不支持的格式：{fmt}")
+    out = _export_report(db, fmt, args.get("out_dir"))
+    return _tool_result(msg_id, {"message": out})
 
 
 def _handle_call(msg_id: Any, params: dict[str, Any], data_dir: Path,
@@ -550,21 +587,20 @@ def _handle_call(msg_id: Any, params: dict[str, Any], data_dir: Path,
     try:
         if name == "list_repos":
             rows = _list_repos(db, host=args.get("host"))
-            return _result(msg_id, {"repos": rows, "count": len(rows)})
+            return _tool_result(msg_id, {"repos": rows, "count": len(rows)},
+                                structured=True)
         if name == "search_repos":
             rows = _search_repos(db, args.get("query") or "")
-            return _result(msg_id, {"repos": rows, "count": len(rows)})
+            return _tool_result(msg_id, {"repos": rows, "count": len(rows)},
+                                structured=True)
         if name == "status":
-            return _result(msg_id, {"status": db.stats_overview()})
+            return _tool_result(msg_id, {"status": db.stats_overview()},
+                                structured=True)
         if name == "export_report":
             if not allow_export:
                 return _error(msg_id, -32000,
                             "export_report 需要显式启用（GCM_MCP_ENABLE=1 + --allow-export）")
-            fmt = str(args.get("format") or "csv")
-            if fmt not in ("csv", "markdown"):
-                return _error(msg_id, -32602, f"不支持的格式：{fmt}")
-            out = _export_report(db, fmt, args.get("out_dir"))
-            return _result(msg_id, {"message": out})
+            return _handle_export(msg_id, db, args)
         if name == "clone_batch":
             if not allow_mutate:
                 return _error(msg_id, -32000,
@@ -600,7 +636,7 @@ def _handle_call(msg_id: Any, params: dict[str, Any], data_dir: Path,
 
                 started = start_job(data_dir, body, token, on_progress=_on_progress)
                 _audit_mutate(data_dir, "clone_batch", args)
-                return _result(msg_id, started)
+                return _tool_result(msg_id, started)
             _audit_mutate(data_dir, "clone_batch", args)
             return _run_sync_clone(msg_id, data_dir, body)
         if name == "job_status":
@@ -608,7 +644,7 @@ def _handle_call(msg_id: Any, params: dict[str, Any], data_dir: Path,
             snap = job_snapshot(job_id)
             if snap is None:
                 return _error(msg_id, -32602, f"未知 job_id：{job_id}")
-            return _result(msg_id, snap)
+            return _tool_result(msg_id, snap)
         if name == "job_cancel":
             if not allow_mutate:
                 return _error(msg_id, -32000,
@@ -619,7 +655,7 @@ def _handle_call(msg_id: Any, params: dict[str, Any], data_dir: Path,
                 return _error(msg_id, -32602, f"未知 job_id：{job_id}")
             # Rev16 A7：取消也是写意图（终止子进程树），落审计
             _audit_mutate(data_dir, "job_cancel", args)
-            return _result(msg_id, out)
+            return _tool_result(msg_id, out)
         return _error(msg_id, -32601, f"未知工具：{name}")
     except ValueError as e:
         # G69-18 修复：参数类错误（如 out_dir 越界）必须转成 **JSON-RPC 错误**返回。
@@ -645,13 +681,25 @@ def run_stdio(data_dir: Path, allow_export: bool,
             try:
                 req = json.loads(raw)
             except ValueError:
+                req = None
+            if not isinstance(req, dict) or (
+                    req.get("params") is not None
+                    and not isinstance(req.get("params"), dict)):
+                # 非法 JSON、非 JSON-RPC 对象帧（batch 自 2025-06-18 起已移除），
+                # 或 params 为数组/标量 —— 单帧坏输入一律忽略，不得让下游
+                # req.get/params.get 处 AttributeError 打穿 stdio 通道。
                 _log("收到非法 JSON，忽略")
                 continue
             msg_id = req.get("id")
             method = req.get("method")
             if method == "initialize":
+                # B5 版本协商（initialize 时代的规则）：客户端请求的版本在支持
+                # 列表内则**回声**；否则回最新支持版本，由客户端决定是否继续。
+                requested = str((req.get("params") or {}).get("protocolVersion") or "")
+                version = (requested if requested in SUPPORTED_PROTOCOL_VERSIONS
+                           else SUPPORTED_PROTOCOL_VERSIONS[0])
                 _write_message(_result(msg_id, {
-                    "protocolVersion": "2025-03-26",
+                    "protocolVersion": version,
                     "capabilities": {
                         "tools": {"listChanged": False},
                         # G84-23：resources/prompts 此前是空对象（agent 只能人读文档）
@@ -698,7 +746,14 @@ def run_stdio(data_dir: Path, allow_export: bool,
                     resp = _error(msg_id, -32603, f"读取提示词失败：{e}")
                 _write_message(resp, out)
             else:
-                _log(f"忽略未知方法：{method}")
+                # B5：带 id 的未知方法必须回 -32601。静默不响应会让 2026-07-28
+                # 无状态客户端（先探 server/discover）只能等到超时才回退
+                # initialize 握手；明确的错误让回退即时发生。
+                text = f"未知方法：{method}"
+                if msg_id is not None:
+                    _write_message(_error(msg_id, -32601, text), out)
+                else:
+                    _log(text)
     except KeyboardInterrupt:
         return 0
     return 0

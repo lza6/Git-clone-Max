@@ -1,11 +1,12 @@
 """结构化应用日志（G22-5 / G21-3 依赖）。
 
 - data/app.log，RotatingFileHandler 5MB x 3
-- 格式: 时间|级别|模块|消息（可 grep）
+- 格式: 时间|级别|模块|版本|线程|消息（可 grep）
 - 与 UI 环形日志互不影响；任何失败静默降级（日志不可用不能影响主流程）
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -41,6 +42,33 @@ class RedactingFormatter(logging.Formatter):
         if any(h in low for h in _REDACT_HINTS):
             return redact(text)
         return text
+
+
+_app_version: str | None = None
+
+
+def _version() -> str:
+    """进程版本（懒加载一次；导入失败不影响日志）。"""
+    global _app_version
+    if _app_version is None:
+        with contextlib.suppress(Exception):
+            from gcm import __version__
+            _app_version = __version__
+        if _app_version is None:
+            _app_version = "unknown"
+    return _app_version
+
+
+class _ContextFilter(logging.Filter):
+    """给每条记录注入版本字段（字段命名借 OTel Logs Data Model，不引入 OTel）。
+
+    `threadName` 是 LogRecord 原生字段，无需注入 —— 两者合起来让 app.log 的
+    每行都能回答「哪个版本、哪个线程」。
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.gcm_version = _version()
+        return True
 
 
 def set_default_log_path(path: str | Path | None) -> None:
@@ -85,7 +113,9 @@ def get_logger(log_path: str | Path | None = None) -> logging.Logger:
                 fh = RotatingFileHandler(str(log_path), maxBytes=5 * 1024 * 1024,
                                          backupCount=3, encoding="utf-8")
                 fh.setFormatter(RedactingFormatter(
-                    "%(asctime)s|%(levelname)s|%(name)s|%(message)s"))
+                    "%(asctime)s|%(levelname)s|%(name)s|%(gcm_version)s"
+                    "|%(threadName)s|%(message)s"))
+                fh.addFilter(_ContextFilter())
                 _logger.addHandler(fh)
             except Exception:
                 pass  # 磁盘不可写等：退化为无文件输出

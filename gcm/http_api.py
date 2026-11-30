@@ -30,6 +30,9 @@ from typing import Any
 
 from .util.redact import redact, redact_row
 
+# 404 文案（GET/POST 两处共用；单一字面量，避免 i18n 计数按出现次数翻倍）
+_MSG_UNKNOWN_PATH = "未知路径：{}"
+
 _SENSITIVE_COLS = ("token", "host_tokens", "ssh_key", "url")
 
 # G80-B4-3：写端点请求体上限（1 MiB）。每行一个仓库地址，正常批量远小于此。
@@ -439,7 +442,8 @@ class _ApiHandler(BaseHTTPRequestHandler):
                     buf.write(",".join(cols) + "\r\n")
                     for r in rows:
                         buf.write(",".join(
-                            str(sanitize_cell(r.get(c)) if r.get(c) is not None else "")
+                            str(sanitize_cell(redact(str(r.get(c))))
+                                if r.get(c) is not None else "")
                             for c in cols) + "\r\n")
                     body = buf.getvalue().encode("utf-8-sig")
                     self.send_response(200)
@@ -463,7 +467,7 @@ class _ApiHandler(BaseHTTPRequestHandler):
                     self._send_json({"repos": [_sanitize_row(r) for r in rows],
                                      "count": len(rows)})
             else:
-                self._error(404, f"未知路径：{parsed.path}", status=404)
+                self._error(404, _MSG_UNKNOWN_PATH.format(parsed.path), status=404)
         except Exception as e:  # noqa: BLE001
             self._log_server_error("处理失败", e)
             self._error(-32603, "处理失败", status=500)
@@ -484,9 +488,15 @@ class _ApiHandler(BaseHTTPRequestHandler):
         from urllib.parse import urlparse
         parsed = urlparse(self.path)
         if parsed.path != "/api/clone":
-            self._error(404, f"未知路径：{parsed.path}", status=404)
+            self._error(404, _MSG_UNKNOWN_PATH.format(parsed.path), status=404)
             return
-        length = int(self.headers.get("Content-Length") or 0)
+        _cl_bad = "Content-Length 非法"
+        _cl_raw = str(self.headers.get("Content-Length") or "0").strip()
+        # 只接受非负十进制整数：isdigit 同时拒绝负数与垃圾串，无需 except
+        if not _cl_raw.isdigit():
+            self._error(-32600, _cl_bad, status=400)
+            return
+        length = int(_cl_raw)
         # G80-B4-3：请求体上限（原来无限制，一个 `Content-Length: 2GB` 就能把内存吃光）。
         # 这里**先看头再决定读不读**，超限直接 413，不读 body。
         if length > _MAX_BODY_BYTES:

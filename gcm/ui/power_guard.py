@@ -41,11 +41,24 @@ def batch_sleep_guard_end(owner: Any) -> None:
         # （防止空批次误触发）。
         sec = int(getattr(owner.settings, "sleep_after_batch_seconds", 60) or 60)
         sec = max(10, min(3600, sec))
+        # Rev24 审计修复（引用环）：timer 以 owner 为 parent，`connect(lambda: _do_sleep(owner))`
+        # 会构成 owner → timer → lambda → owner 的环，窗口只能靠循环 GC 回收
+        # （CLAUDE.md §6 记录的崩溃根因同类）。闭包只捕弱引用，环被打破。
+        import weakref as _weakref
+
         from PyQt6.QtCore import QTimer
+
+        owner_ref = _weakref.ref(owner)
+
+        def _on_timeout():
+            w = owner_ref()
+            if w is not None:
+                _do_sleep(w)
+
         timer = QTimer(owner)
         timer.setSingleShot(True)
         timer.setInterval(sec * 1000)
-        timer.timeout.connect(lambda: _do_sleep(owner))
+        timer.timeout.connect(_on_timeout)
         owner._sleep_timer = timer
         timer.start()
         try:

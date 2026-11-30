@@ -68,7 +68,35 @@ def write_error_log(log_path: Path, exc: BaseException,
         pass  # 兜底失败不致命（此时连日志都没法写）
 
 
-_installed = {"hook": False}
+_installed = {"hook": False, "faulthandler": False}
+
+# faulthandler 依赖的文件句柄：必须存活到进程结束（关闭后崩溃信息无处可写）。
+_crash_file = None
+
+
+def install_faulthandler(log_path: Optional[Path] = None) -> None:
+    """原生崩溃栈兜底（faulthandler）→ data/crash.log（独立文件，幂等）。
+
+    与 error.log 分离的原因：faulthandler 在崩溃现场直接写文件描述符，
+    **来不及过 redact**（内容含用户路径），因此该文件**不进诊断包**
+    （`diag_bundle` 只收 app.log/error.log），也不应原样贴进 issue。
+
+    能抓：Python 层致命信号与 Windows 访问违例（0xC0000005，PyQt 段错误常见）。
+    抓不到：`__fastfail`（0xC0000409，如 qFatal）—— 它刻意绕过 SEH；
+    该场景的证据来自 `install_qt_message_handler` 记录的 qFatal「遗言」。
+    """
+    if _installed["faulthandler"]:
+        return
+    import faulthandler as _fh
+    target = Path(log_path or "crash.log")
+    global _crash_file
+    with contextlib.suppress(Exception):
+        # 取证增强失败不致命；error.log 链路不受影响（闸门仍置位：
+        # 磁盘不可写时重试同样失败，不制造重复尝试）
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _crash_file = open(target, "a", encoding="utf-8")
+        _fh.enable(file=_crash_file, all_threads=True)
+    _installed["faulthandler"] = True
 
 
 def install_excepthook(log_path: Optional[Path] = None) -> None:

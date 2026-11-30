@@ -133,6 +133,52 @@ class TestThreadExcepthook(unittest.TestCase):
             "SystemExit 不应写入 error.log（CPython 默认语义为静默忽略）")
 
 
+class TestFaulthandler(unittest.TestCase):
+    """B1：原生崩溃栈落盘（faulthandler → crash.log）。
+
+    用子进程跑真实的 install 路径 + 真实内存访问违例：安装后 crash.log 必须有栈，
+    未安装（阴性对照）则文件不存在 —— 证明落盘来自我们的安装而不是环境默认。
+    """
+
+    SCRIPT = (
+        "import sys\n"
+        "sys.path.insert(0, r'{root}')\n"
+        "from pathlib import Path\n"
+        "if sys.argv[2] == 'install':\n"
+        "    from gcm.app.exc_dump import install_faulthandler\n"
+        "    install_faulthandler(Path(sys.argv[1]))\n"
+        "import ctypes\n"
+        "ctypes.string_at(0)\n"   # 访问违例 → 原生崩溃
+    )
+
+    def _run(self, crash: Path, mode: str):
+        import subprocess
+        return subprocess.run(
+            [sys.executable, "-c",
+             self.SCRIPT.format(root=str(ROOT)), str(crash), mode],
+            capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=60,
+        )
+
+    def test_access_violation_writes_crash_log(self):
+        d = Path(tempfile.mkdtemp())
+        crash = d / "crash.log"
+        proc = self._run(crash, "install")
+        self.assertNotEqual(proc.returncode, 0, "内存访问违例必须让进程异常终止")
+        self.assertTrue(crash.exists(), "原生崩溃未落盘（faulthandler 未生效）")
+        text = crash.read_text(encoding="utf-8", errors="replace")
+        self.assertIn("fatal", text.lower(), "crash.log 缺少崩溃类型行")
+        self.assertIn("<module>", text, "crash.log 缺少 Python 栈帧")
+
+    def test_without_install_no_crash_log(self):
+        """阴性对照：不装 faulthandler 时崩溃不产生 crash.log —— 正例非环境自带。"""
+        d = Path(tempfile.mkdtemp())
+        crash = d / "crash.log"
+        proc = self._run(crash, "noinstall")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertFalse(crash.exists(), "对照组竟然生成了 crash.log——正例断言不可信")
+
+
 class TestQtMessageHandler(unittest.TestCase):
     """Qt 消息归档：qWarning 落盘（打码）、qFatal 先落盘后 abort（0xC0000409 的「遗言」）。
 

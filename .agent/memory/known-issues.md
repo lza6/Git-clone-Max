@@ -1,12 +1,26 @@
 ---
 topic: known-issues
-updated: 2026-11-14
+updated: 2026-11-30
 owner: memory-keeper
 ---
 # 已知问题与边界（known-issues）
 
 > 只记录**真实存在**且尚未解决的问题。修掉一个就删一条。
 > 最后更新：2026-11-01（v9.12.0 / Rev7 C1 批：12 项接线与门禁缺口收口；剩余项见文末「仍然开放」）
+
+## Rev24 批次（2026-11-30，v9.26.0）
+
+- **`crash.log` 不脱敏、不进诊断包（B1 设计约束）**：faulthandler 在崩溃现场直写
+  文件描述符，来不及过 redact（内容含用户路径）。`diag_bundle` 只收 app.log/error.log；
+  用户把该文件贴进 issue 前需自行检查。`__fastfail`（0xC0000409）仍抓不到——其证据来自
+  Qt message handler 记录的 qFatal 遗言。
+- **MCP 2026-07-28 dual-era 无状态模式未实现（B5 边界）**：现为 initialize 握手时代
+  （支持 `2025-06-18`/`2025-03-26` 回声协商 + structuredContent/outputSchema）。
+  2026-07-28 删除 initialize、要求 `server/discover` + `resultType` + per-request `_meta`；
+  在没有任何在用的 modern 客户端可实测前不实现。已做铺垫：未知方法回 `-32601`，
+  modern 客户端探测时即时回退 initialize，不等超时。
+- **Immutable Releases 已开启（b1j）**：v9.26.0 起发布后的 tag/资产不可修改；
+  发错包只能 bump 补丁版重发（见 `docs/RELEASE_CHECKLIST.md` §0）。
 
 ## v9.12.0 已收口（2026-11-01，Rev7 C1 批）
 

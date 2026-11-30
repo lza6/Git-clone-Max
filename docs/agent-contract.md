@@ -1,6 +1,6 @@
 # Git-clone-Max Agent 契约（G56-5）
 
-> 适用版本：v9.25.0。本文档是所有 agent 接入点
+> 适用版本：v9.26.0。本文档是所有 agent 接入点
 > （CLI `--json` / MCP server / 本地 HTTP API / `skills/gcm-*`）的统一契约。
 > 任何实现与本文档冲突时，以实际输出为准（测试 `tests/test_g56_contract.py` 抽样断言）。
 
@@ -27,7 +27,7 @@ Git-clone-Max 提供三类 agent 可调用入口，全部**默认只读**：
 
 ```json
 {
-  "version": "9.25.0",
+  "version": "9.26.0",
   "ok": true,
   "counts": {"success": 2, "failed": 0, "other": 0, "total": 2},
   "results": [
@@ -66,7 +66,7 @@ Git-clone-Max 提供三类 agent 可调用入口，全部**默认只读**：
 
 ```json
 {
-  "version": "9.25.0",
+  "version": "9.26.0",
   "ok": true,
   "mode": "dry_run",
   "preview_id": "0f1e2d3c…（32 位 hex，Rev17 T7）",
@@ -98,7 +98,7 @@ Git-clone-Max 提供三类 agent 可调用入口，全部**默认只读**：
 
 ```json
 {
-  "version": "9.25.0",
+  "version": "9.26.0",
   "ok": true,
   "mode": "prune:prune",
   "pruned": 1,
@@ -277,14 +277,24 @@ python -m gcm --cli --export-catalog <目录> [--json]
 
 ### 4.1 stdio 握手示例
 
+支持版本按偏好序：`["2025-06-18", "2025-03-26"]`。客户端请求的版本在列表内则**回声**；
+否则回最新支持版本（`2025-06-18`），由客户端决定是否继续（旧版生命周期规则）。
+
 ```
-→ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{}}}
-← {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"gcm","version":"9.25.0"}}}
+→ {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{}}}
+← {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"gcm","version":"9.26.0"}}}
 → {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
-← {"jsonrpc":"2.0","id":2,"result":{"tools":[{...list_repos...}, ...]}}
+← {"jsonrpc":"2.0","id":2,"result":{"tools":[{...list_repos（含 outputSchema）...}, ...]}}
 → {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_repos","arguments":{}}}
-← {"jsonrpc":"2.0","id":3,"result":{"repos":[],"count":0}}
+← {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{...}"}],"repos":[],"count":0,"structuredContent":{"repos":[],"count":0}}}
 ```
+
+- **structuredContent（B5，2025-06-18 能力）**：`list_repos` / `search_repos` / `status`
+  声明 `outputSchema` 并双写 —— `structuredContent` 与 `content` 里的序列化 JSON 同源；
+  其余工具也一律返回规范必填的 `content` 文本块，既有顶层字段原位保留（只增不改）。
+- **未知方法**（带 id 的请求）返回 `-32601`：2026-07-28 无状态客户端探测
+  `server/discover` 时会立即判定本服务为 legacy 并回退 `initialize`，不必等超时。
+  该版（删除 initialize 的 dual-era 无状态模式）尚无在用客户端可实测，未实现。
 
 ## 5. 本地 HTTP API（G56-4）
 

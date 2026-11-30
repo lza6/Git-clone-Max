@@ -1,0 +1,76 @@
+{
+  "task": "rev24-batch",
+  "version_target": "9.26.0",
+  "date": "2026-11-30",
+  "scope": [
+    "B3 Windows 长路径（core.longpaths 全链路）",
+    "B1 faulthandler → crash.log",
+    "B5 MCP 2025-06-18 协商 + outputSchema/structuredContent + 未知方法 -32601",
+    "7bo app.log 版本+线程字段",
+    "全量审计修复批（30 项 = 28 审计直接项 + 2 审查复查补修，docs/reports/rev24-audit-20261130.md）"
+  ],
+  "commands": [
+    {
+      "cmd": "QT_QPA_PLATFORM=offscreen .venv/Scripts/python.exe -m unittest tests.test_rev24_fixes",
+      "result": "Ran 34 tests OK（含真实 git 深路径克隆/空仓复活、裸 socket Content-Length、跨进程 MCP 帧、退避接线）"
+    },
+    {
+      "cmd": "engine/queue 回归：test_engine+test_s06+test_b1_scheduler_ledger+test_a14+test_g80_queue+test_g80_background_jobs",
+      "result": "Ran 74 OK"
+    },
+    {
+      "cmd": "git 层回归：test_g48_git+test_g38_network+test_g58_mirror_failover+test_a53+test_git_thread_exit+test_g47_g48_cover",
+      "result": "Ran 102 OK"
+    },
+    {
+      "cmd": "db/prune/alert/release 回归：test_db_prune_backup+test_db_migration+test_stats+test_g47_data+test_g53_scorecards+test_g53_extra+test_r01_prune+test_b3_path_guard+test_rev17_release_fetch",
+      "result": "Ran 86 OK (skipped=2)"
+    },
+    {
+      "cmd": "UI/settings/power 回归：test_rev12_usability+test_manage_ui+test_power_guard+test_g53_settings_ui+test_g68_settings_ui+test_g84_settings_safety+test_g46_settings",
+      "result": "Ran 112 OK"
+    },
+    {
+      "cmd": "契约/事件/重试/守卫：test_g56_cli_json+test_g80_contract+test_g81_ecosystem+test_c5_agent_contract+test_g71_event_stream+test_g85_retry_cleanup+test_g52_retry_queue_extra+test_g69_regressions+test_g84_exc_redact",
+      "result": "Ran 188 OK (skipped=1)"
+    },
+    {
+      "cmd": "MCP 全套：test_g56_mcp*+test_b5_catalog+test_mcp_annotations",
+      "result": "Ran 58 OK"
+    },
+    {
+      "cmd": "python scripts/export_contract.py --check",
+      "result": "CONTRACT OK"
+    },
+    {
+      "cmd": "python scripts/doc_drift_check.py",
+      "result": "DRIFT 0"
+    },
+    {
+      "cmd": "python scripts/i18n_coverage.py",
+      "result": "I18N OK"
+    },
+    {
+      "cmd": "python -m ruff check gcm",
+      "result": "All checks passed"
+    },
+    {
+      "cmd": "python -m mypy gcm",
+      "result": "Success: no issues found in 162 source files"
+    },
+    {
+      "cmd": "tasklist/GetWindowRect 真机 GUI 冒烟（临时数据目录）",
+      "result": "双屏混合 DPI 渲染/900x480 钳制裁 1035x621 物理/首启清单完整，见 evidence/rev24-ui-smoke.json"
+    },
+    {
+      "cmd": "gh api -X PUT repos/lza6/Git-clone-Max/immutable-releases",
+      "result": "enabled:true（b1j）"
+    }
+  ],
+  "coverage": "快集 2498 例 · 0F · 0E · skipped 6 · 81%（21759 stmts / 3607 missed；Windows 门禁 81）",
+  "known_limits": [
+    "2026-07-28 MCP dual-era 无状态模式未实现（无在用 modern 客户端可实测；触发条件已登记）",
+    "13k/cuz 的物理拔屏、键盘贴靠、NVDA 朗读仍为真人项（本轮补测了跨屏/混合 DPI/最小尺寸）",
+    "审计遗留 ~40 项 P2/P3 登记于 beads『Rev24 审计遗留合集』"
+  ]
+}

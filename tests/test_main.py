@@ -141,6 +141,9 @@ class _MainSmokeBase(unittest.TestCase):
             "gcm.app.exc_dump",
             install_excepthook=mock.MagicMock(
                 side_effect=lambda *a: self.events.append("install_excepthook")),
+            # B1（v9.26）：faulthandler 在 GUI 入口与 excepthook 并排安装
+            install_faulthandler=mock.MagicMock(
+                side_effect=lambda *a: self.events.append("install_faulthandler")),
             install_qt_message_handler=mock.MagicMock(
                 side_effect=lambda *a: self.events.append(
                     "install_qt_message_handler")))
@@ -192,7 +195,7 @@ class _MainSmokeBase(unittest.TestCase):
     def _assert_success_flow(self):
         self.assertEqual(self.events, [
             "SingleInstanceLock", "try_acquire", "install_excepthook",
-            "install_qt_message_handler",
+            "install_faulthandler", "install_qt_message_handler",
             "QApplication", "Database", "SettingsStore", "MainWindow",
             "win.show", "app.exec", "release",
         ])

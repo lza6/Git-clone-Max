@@ -15,6 +15,8 @@ import sys
 from pathlib import Path
 
 TASK_NAME = "Git-clone-Max"
+#: 禁用成功的文案（首次删除与幂等删除共用，单一字面量）
+_MSG_DISABLED = "已移除开机自启任务计划"
 
 
 def launch_command(minimized: bool = False) -> list[str]:
@@ -93,7 +95,17 @@ def set_autostart(enabled: bool, minimized: bool = False) -> tuple[bool, str]:
                            encoding=_console_encoding(), errors="replace",
                            timeout=30)
         if r.returncode == 0:
-            return True, ("已写入开机自启任务计划" if enabled else "已移除开机自启任务计划")
+            return True, ("已写入开机自启任务计划" if enabled else _MSG_DISABLED)
+        if not enabled:
+            # 幂等删除：任务本就不存在（组策略清理 / 换了用户配置）时 /Delete 返回
+            # 非 0，但目标状态已达成。/Query 确认不存在 → 视为成功。
+            q = subprocess.run(["schtasks", "/Query", "/TN", TASK_NAME],
+                               capture_output=True, text=True,
+                               encoding=_console_encoding(), errors="replace",
+                               timeout=15)
+            if q.returncode != 0:
+                # 终态一致即为成功；复用成功文案（不新增字面量）
+                return True, _MSG_DISABLED
         detail = (r.stderr or r.stdout or "").strip()[:200]
         return False, f"任务计划操作失败（rc={r.returncode}）：{detail}"
     except FileNotFoundError:

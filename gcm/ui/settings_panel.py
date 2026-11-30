@@ -274,6 +274,12 @@ class SettingsPanel(QWidget):
         if hasattr(self.owner, "engine") and self.owner.engine is not None:
             self.owner.engine.set_concurrency(int(value))
             self.owner.thread_lbl.setText(tr("并行线程 {n}").format(n=self.owner.engine.concurrency))
+            # Rev24 审计修复：StatusStrip.refresh() 每次都用构造时的 _concurrency
+            # 重写该标签 —— 不同步进去，下一个进度事件就把新并发数打回旧值
+            # （set_concurrency 此前零生产调用点）。
+            strip = getattr(self.owner, "status_strip", None)
+            if strip is not None:
+                strip.set_concurrency(self.owner.engine.concurrency)
         self.owner.settings_store.save(self.owner.settings)
 
     def _save_fetch_timeout(self, value):

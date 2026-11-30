@@ -46,9 +46,12 @@ def on_retry_batch_started(owner: QWidget, n: int) -> None:
         spec = engine.specs[i]
         owner._add_table_row(i, spec)
         owner.row_specs[i] = spec
-    if hasattr(owner, "_emit_log") and hasattr(owner, "_fmt_dt"):
-        from .main_window import LogLevel
-        owner._emit_log(owner._fmt_dt(), LogLevel.SYSTEM,
+    # Rev24 审计修复：begin_bulk 必须成对 end_bulk —— end_bulk 才是恢复排序
+    # 与重新套用过滤词的时机；漏掉后进度表排序/过滤被永久关闭到下一批。
+    panel.end_bulk()
+    if hasattr(owner, "_emit_log"):
+        from .main_window import LogLevel, _fmt_dt
+        owner._emit_log(_fmt_dt(), LogLevel.SYSTEM,
                         owner.tr("自动重试：重投 {n} 个仓库（新批次）").format(n=n_specs))
     if hasattr(owner, "statusBar"):
         owner.statusBar().showMessage(

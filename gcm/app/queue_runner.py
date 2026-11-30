@@ -150,6 +150,11 @@ class QueueRunner:
                 from .applog import warn as _warn
                 _warn(tr("定时队列「{}」已启动但登记失败：{}").format(
                     row.get("name"), e))
+            # Rev24（P1 审计修复）：一次 tick 至多启动**一批**。引擎是单实例，
+            # 连续 launch 会让第二批在 MainWindow._launch 里 discard() 掉刚
+            # 启动的第一批（整批被静默取消、表格被覆盖）。本 tick 未抢占的
+            # 到点队列保持未 claim，引擎空闲后的下个 tick 照常补跑。
+            break
         if due:
             background_jobs.notify_run(JOB_SYNC_QUEUE,
                                        result=f"到点 {len(due)} 队列，启动 {launched}")

@@ -1,6 +1,7 @@
 """主窗口：三个 Tab（下载中心 / 仓库管理 / 设置 与 黑匣子日志）。"""
 from __future__ import annotations
 
+import contextlib
 import os
 import threading
 import time
@@ -241,11 +242,9 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+K"), self,
                   activated=self.open_command_palette)
         # G70：恢复上次页签，并在切换时持久化
-        try:
+        with contextlib.suppress(Exception):   # 恢复失败仅回落默认页签
             self.tabs.setCurrentIndex(
                 max(0, min(2, int(getattr(self.settings, "last_tab", 0) or 0))))
-        except Exception:
-            pass
         self.tabs.currentChanged.connect(self._save_last_tab)
         self.tabs.currentChanged.connect(self._on_tab_activated)
         # Rev14 R14-03：键盘导航（显式 tab 链 + F6 页签循环）
@@ -262,6 +261,13 @@ class MainWindow(QMainWindow):
         # G35-4 任务清单：data/lists/*.json（保存/载入输入区地址）
         from ..db.lists import TaskLists
         self.task_lists = TaskLists(self.data_dir / "lists")
+        # 启动即填充「载入」下拉：此前只在保存后刷新，重启后历史清单
+        # 在 UI 上不可见（功能跨会话失效）。combo 已在 _build_ui 建好。
+        try:
+            self._refresh_task_lists()
+        except Exception as e:      # noqa: BLE001 —— 清单损坏不得拖垮启动
+            self._emit_log(_fmt_dt(), LogLevel.WARN,
+                           tr("加载任务清单失败（不影响其它功能）：{e}").format(e=e))
         # G09-1 剪贴板监听（设置开启时启动）
         from ..app.clipboard_watcher import ClipboardWatcher
         self.clipboard_watcher = ClipboardWatcher(
@@ -416,7 +422,7 @@ class MainWindow(QMainWindow):
             done[key] = True
             self.settings.checklist_done = done
             self.settings_store.save(self.settings)
-        except Exception:
+        except Exception:   # noqa: BLE001 —— 勾选状态落盘失败不影响功能
             pass
 
     def _show_checklist(self) -> bool:
@@ -757,6 +763,9 @@ class MainWindow(QMainWindow):
         screens = self._screen_snapshot()
         head = resolve_screen(screens, self._current_screen_name())
         min_w, min_h = minimum_for_screen(screens, head["name"])
+        # 与 _build_ui 一致：菜单栏占用一行，必须从下限里扣除（U-10）。
+        # 不在换屏路径重复扣会让窗口可被拉到比启动时矮 24px，底部动作行被裁。
+        min_h = int(min_h) + 24
         self._base_min_size = (min_w, min_h)
         self.setMinimumSize(min_w, min_h)
         aw, ah = head["available"]
@@ -1885,12 +1894,24 @@ class MainWindow(QMainWindow):
         dest_dir.mkdir(parents=True, exist_ok=True)
 
         def _run():
+            # 关窗竞态守卫（同 _make_alert_emitter 范式）：窗口 C++ 对象已销毁时
+            # emit 会抛 RuntimeError；except 分支里的二次 emit 若逃逸就是 daemon
+            # 线程未捕获异常，结果既不落日志也不更新状态。
+            owner_ref = weakref.ref(self)
+
+            def _emit(*args):
+                w = owner_ref()
+                if w is None:
+                    return
+                with contextlib.suppress(RuntimeError):   # 窗口已销毁 → 丢弃
+                    w.archive_finished.emit(*args)
+
             try:
                 download_archive(url, dest)
                 # 跨线程：只允许 emit，不得触碰任何 QWidget/QAbstractItemModel
-                self.archive_finished.emit(str(dest), True, tr("归档下载完成：{d}").format(d=dest))
+                _emit(str(dest), True, tr("归档下载完成：{d}").format(d=dest))
             except Exception as e:
-                self.archive_finished.emit(str(dest), False, tr("归档下载失败：{e}").format(e=e))
+                _emit(str(dest), False, tr("归档下载失败：{e}").format(e=e))
 
         import threading
         threading.Thread(target=_run, daemon=True).start()
@@ -2134,7 +2155,9 @@ class MainWindow(QMainWindow):
                 repos, err = fetch_starred(user, token)
             except Exception as exc:  # noqa: BLE001 —— 线程边界，必须转成结果
                 repos, err = [], str(exc)
-            sig.emit(repos, err)
+            # 窗口已销毁（关窗竞态）→ 丢弃结果，不得逃逸成线程未捕获异常
+            with contextlib.suppress(RuntimeError):
+                sig.emit(repos, err)
 
         threading.Thread(target=_run, daemon=True, name="gcm-star-fetch").start()
 
@@ -2619,7 +2642,9 @@ class MainWindow(QMainWindow):
             self.busy = False
             self.progress_panel.set_busy_preview(False)
             self._reset_buttons()
-            self._on_engine_finished()
+            # Rev24：**不再**手动调 `_on_engine_finished()` —— engine.launch() 在
+            # 全跳过路径里已同步 emit finished，槽函数已经写过批次小结；重复调用
+            # 会让自适应更新间隔的 no-change 计数一次批 +2（退避翻倍触顶过快）。
             # Rev14 F3：`engine.launch()` 在「全部被跳过」时会**同步** finished，
             # 上面的 `_on_engine_finished` 已经写好批次小结；原先这里继续往下执行，
             # 又被 `并行同步中：N 个仓库…` 覆盖，用户看到的是「还在跑」。
@@ -3566,10 +3591,17 @@ class MainWindow(QMainWindow):
             self._emit_log(_fmt_dt(), LogLevel.WARN, tr("撤销浮条显示失败：{e}").format(e=e))
 
     def open_oplog_dialog(self):
-        """编辑 → 操作历史…：列出最近可撤销记录。"""
+        """编辑 → 操作历史…：列出最近可撤销记录；点「撤销」即执行。"""
         try:
             from .undo_bar import build_oplog_dialog
-            build_oplog_dialog(self).exec()
+            dlg = build_oplog_dialog(self)
+            dlg.exec()
+            rid = str(getattr(dlg, "chosen_id", "") or "")
+            if rid:
+                ok, msg = self.undo_op(rid)
+                if not ok:
+                    self._emit_log(_fmt_dt(), LogLevel.WARN, msg)
+                self.statusBar().showMessage(msg)
         except Exception as e:  # noqa: BLE001
             self._emit_log(_fmt_dt(), LogLevel.WARN, tr("操作历史打开失败：{e}").format(e=e))
 

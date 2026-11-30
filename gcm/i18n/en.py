@@ -1121,6 +1121,7 @@ EN = {
     '已自动检测到代理：{v}': 'Proxy auto-detected: {v}',
     '已请求暂停 {n} 个任务（其余继续）…': 'Pause requested for {n} tasks (others continue)…',
     '已载入任务清单：{name}（{n} 行）': 'Loaded task list: {name} ({n} lines)',
+    '加载任务清单失败（不影响其它功能）：{e}': 'Failed to load task lists (other features unaffected): {e}',
     '已载入清单：{name}': 'List loaded: {name}',
     '已重试仓库：{r}': 'Retried repo: {r}',
     '并行同步中：{n} 个仓库…': 'Syncing {n} repos in parallel…',

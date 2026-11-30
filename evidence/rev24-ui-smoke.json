@@ -1,0 +1,26 @@
+{
+  "task": "rev24-ui-smoke",
+  "date": "2026-11-30",
+  "environment": {
+    "source_run": "GCM_DATA_DIR=<temp>/gcm_rev24_ui .venv/Scripts/python.exe -m gcm (源码直跑)",
+    "displays": [
+      {"index": 0, "resolution": "2560x1600", "scale": 1.5},
+      {"index": 1, "resolution": "1920x1080", "scale": 1.0}
+    ]
+  },
+  "observations": [
+    "窗口在主屏（150% DPI）正常渲染：三页签、URL 输入区、下载位置、克隆模式、四个按钮、进度表占位全部可见",
+    "首启清单对话框（G54-4 onboarding）在副屏（100% DPI）完整渲染：5 项 0/5 + 关闭按钮",
+    "请求 900x480 时窗口被最小尺寸钳制为 1035x621 物理像素（约 690x414 逻辑），钳制后布局完整、无裁切",
+    "窗口移动到副屏（混合 DPI 150%→100%）后正常存活并渲染，无崩溃/错位",
+    "win+left 自动贴靠注入在共享桌面下目标窗口不确定（焦点探测返回 No active window），贴靠四方向仍待真人执行"
+  ],
+  "commands": [
+    "GetWindowRect 实测：pid=31800 title='Git-clone-Max — GitHub 仓库并行下载' -> 1200x800 / 最小 1035x621 / 副屏 1036x640@(2650,100)"
+  ],
+  "remaining_manual": [
+    "物理拔屏（需要真实断开显示器）",
+    "键盘贴靠四方向（共享桌面下自动化注入不可靠）",
+    "NVDA 读屏真人朗读"
+  ]
+}

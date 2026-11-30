@@ -44,6 +44,14 @@ class TestClipboardWatcher(unittest.TestCase):
         w.check_once()  # 同一 URL 不重复提示
         self.assertEqual(got, ["https://github.com/a/b"])
 
+    def test_markdown_link_trailing_punct_stripped(self):
+        """markdown 链接/句读的尾标点不得被吞进 repo（`.../repo)` → `.../repo`）。"""
+        got = []
+        w = ClipboardWatcher(parent=None, enabled=True, on_url=got.append)
+        _app.clipboard().setText("看这个 [repo](https://github.com/owner/repo)。")
+        w.check_once()
+        self.assertEqual(got, ["https://github.com/owner/repo"])
+
     def test_disabled_no_signal(self):
         got = []
         w = ClipboardWatcher(parent=None, enabled=False, on_url=got.append)

@@ -104,7 +104,8 @@ class TestEngineWiring(unittest.TestCase):
         spec = RepoSpec(owner="o", repo="r", url_https="https://github.com/o/r")
         res = SyncResult(spec=spec, status=SyncStatus.FAILED,
                          action=__import__("gcm.models", fromlist=["SyncAction"]).SyncAction.FAILED,
-                         message="x", duration_ms=5000)
+                         message="fatal: unable to access: Connection timed out",
+                         duration_ms=5000)   # 网络类=可重试失败（backoff 门控语义）
         # 直接调结果回调（worker 线程同一入口）
         eng._on_result(0, res)
         host = eng._host_for(spec)

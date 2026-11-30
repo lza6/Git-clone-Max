@@ -39,11 +39,29 @@ _COMMON_BRANCHES = ("main", "master", "develop", "dev")
 
 # Windows 下禁用子进程弹窗；独立进程组便于整树终止
 _CREATE_FLAGS = 0
+
+# B3：Windows 长路径（>260 字符）。git 侧必须显式开启 core.longpaths，
+# 否则检出含长文件名的仓库会报 `Filename too long` 并使整次克隆失败。
+# 只加在会**把文件写进工作树**的命令上（clone/submodule/merge/rebase）；
+# fetch 与 bare 镜像不检出文件，无需加。
+_LONG_PATH_FLAG = ("-c", "core.longpaths=true")
+
+#: 取消文案（多处取消路径共用；单一字面量，i18n 计数不随路径数膨胀）
+_MSG_CANCELLED = "已取消"
 if os.name == "nt":
     _CREATE_FLAGS = (
         getattr(subprocess, "CREATE_NO_WINDOW", 0)
         | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     )
+
+
+def _run_quiet(*args, **kwargs):
+    """subprocess.run 的 git 专用包装：windowed 打包（console=False）下，
+    不带 CREATE_NO_WINDOW 的 git 子进程会**逐次闪控制台黑框** —— 一次同步
+    要跑 status/rev-list/rev-parse/config 等十余次子进程。所有 git 调用
+    统一走这里（Popen 主通道本就自带 missing 的 flags）。"""
+    kwargs.setdefault("creationflags", _CREATE_FLAGS)
+    return subprocess.run(*args, **kwargs)
 
 
 @dataclass
@@ -67,7 +85,7 @@ def _is_dirty(git_dir: str) -> bool:
     也不冒险覆盖用户可能尚未保存的工作。
     """
     try:
-        r = subprocess.run(
+        r = _run_quiet(
             ["git", "-C", str(git_dir), "status", "--porcelain"],
             capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=30,
@@ -88,7 +106,7 @@ def _divergence_info(git_dir: str) -> tuple[int, int]:
     """
     def _count(spec: str) -> int:
         try:
-            r = subprocess.run(
+            r = _run_quiet(
                 ["git", "-C", git_dir, "rev-list", "--count", spec],
                 capture_output=True, text=True,
                 encoding="utf-8", errors="replace", timeout=30,
@@ -126,12 +144,17 @@ def _classify_failure(tail: str) -> tuple:
     仓库类、网络类之外的明确提示；不改变原有 retry 逻辑（由 _is_networkish_error 把关）。
     """
     t = (tail or "").lower()
-    # C-28：平台判定关键词以 errors._PLATFORM_KEYWORDS 为唯一事实源（此前两处各写一遍，
-    # 漏一处就出现"同一错误 A 处可重试、B 处当成功"——C-2/C-3 都因此产生）。
-    # 注意：此处是文案层的平台子集（invalid path/exists/checkout/create file/directory），
-    # 不能整表消费 —— `invalid argument`/`symlink`/`long path` 可能来自网络/系统调用，
-    # 整表会把可重试错误改判成平台类（审查 Required②，行为回归面）。
-    from ..app.errors import _PLATFORM_KEYWORDS
+    # G71-3 / Rev24：先用 classify_error（唯一事实源）对**原始 git 输出**判类，
+    # 再做人类文案。原实现只认平台/网络两族，`fatal: ... 403/404` 被
+    # _is_networkish_error 吸成「网络连接失败（可自动重试）」—— 违反
+    # CLAUDE.md 红线（401/403/404 不可自动重试），失败面板也给出错误建议。
+    from ..app.errors import (
+        _CATEGORY_TEXT,
+        _PLATFORM_KEYWORDS,
+        CAT_AUTH,
+        CAT_NOT_FOUND,
+        classify_error,
+    )
     _FAILURE_PLATFORM = ("invalid path", "file exists", "already exists",
                          "unable to checkout", "unable to create file",
                          "unable to create directory")
@@ -148,6 +171,13 @@ def _classify_failure(tail: str) -> tuple:
                     "若仍失败请检查该目录是否为其他用途。")
         return ("检出工作区失败（平台/文件系统限制）",
                 "可能因长路径、文件系统限制或仓库内含非法文件名导致 checkout 失败。")
+    _info = classify_error(tail)
+    if _info.category == "auth":
+        # 文案标题直接复用 errors 的分类标题：单一事实源，且下游再次
+        # classify_error 时靠这份中文文案闭环回 auth（不可自动重试）
+        return (_CATEGORY_TEXT[CAT_AUTH][0], _info.action)
+    if _info.category == "not_found":
+        return (_CATEGORY_TEXT[CAT_NOT_FOUND][0], _info.action)
     # G71-3：网络类失败给出可解释文案（并让重试队列能识别为可重试）。
     # `_is_networkish_error` 定义在本函数之后，但调用发生在运行时，可正常解析。
     if _is_networkish_error(tail or ""):
@@ -240,7 +270,7 @@ def _kill_tree(proc: subprocess.Popen) -> None:
         return
     if os.name == "nt" and proc.pid:
         try:
-            r = subprocess.run(
+            r = _run_quiet(
                 ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
                 capture_output=True, timeout=15,
                 creationflags=_CREATE_FLAGS,
@@ -841,7 +871,7 @@ class GitService:
     def _remember_mirror(self, repo_dir, prefix: str) -> None:
         """记录「这个仓库是用哪个镜像克隆的」，供后续增量更新优先使用。"""
         try:
-            subprocess.run(
+            _run_quiet(
                 ["git", "-C", str(repo_dir), "config", "gcm.mirror", prefix],
                 capture_output=True, text=True, timeout=10,
                 encoding="utf-8", errors="replace",
@@ -851,7 +881,7 @@ class GitService:
 
     def _get_mirror_hint(self, repo_dir) -> str:
         try:
-            proc = subprocess.run(
+            proc = _run_quiet(
                 ["git", "-C", str(repo_dir), "config", "--get", "gcm.mirror"],
                 capture_output=True, text=True, timeout=10,
                 encoding="utf-8", errors="replace",
@@ -951,7 +981,7 @@ class GitService:
 
     def _set_origin_url(self, repo_dir, url: str) -> bool:
         try:
-            proc = subprocess.run(
+            proc = _run_quiet(
                 ["git", "-C", str(repo_dir), "remote", "set-url", "origin", url],
                 capture_output=True, text=True, timeout=15,
                 encoding="utf-8", errors="replace",
@@ -962,7 +992,7 @@ class GitService:
 
     def _get_origin_url(self, repo_dir) -> str:
         try:
-            proc = subprocess.run(
+            proc = _run_quiet(
                 ["git", "-C", str(repo_dir), "remote", "get-url", "origin"],
                 capture_output=True, text=True, timeout=15,
                 encoding="utf-8", errors="replace",
@@ -1074,7 +1104,7 @@ class GitService:
         if git_dir.is_dir() and (git_dir / "shallow").exists():
             return True
         try:
-            r = subprocess.run(
+            r = _run_quiet(
                 ["git", "-C", str(repo_dir), "rev-parse", "--is-shallow-repository"],
                 capture_output=True, text=True,
                 encoding="utf-8", errors="replace", timeout=20,
@@ -1090,7 +1120,7 @@ class GitService:
 
     def _local_branch(self, repo_dir: Path) -> str:
         try:
-            r = subprocess.run(
+            r = _run_quiet(
                 ["git", "-C", str(repo_dir), "symbolic-ref", "--short", "HEAD"],
                 capture_output=True, text=True,
                 encoding="utf-8", errors="replace", timeout=20,
@@ -1312,7 +1342,7 @@ class GitService:
         `url_override` 供 G58-2 镜像备援传入实际选中的 URL。
         """
         repo_dir = repo_dir or self._repo_dir(spec)
-        cmd = ["git"] + self._lfs_flag() + ["clone", "--progress"]
+        cmd = ["git", *_LONG_PATH_FLAG] + self._lfs_flag() + ["clone", "--progress"]
         if getattr(spec, "ref", ""):
             cmd += ["-b", spec.ref]
         if self.fetch_depth:
@@ -1485,7 +1515,7 @@ class GitService:
         if self.cancelled():
             res.status = SyncStatus.CANCELLED
             res.action = SyncAction.CANCELLED
-            res.message = "已取消"
+            res.message = _MSG_CANCELLED
             return res
         # G69-21：镜像克隆成功后立即把 origin 恢复为源站（必须在子模块更新之前，
         # 否则相对子模块 URL 会按镜像 origin 解析）。
@@ -1495,28 +1525,9 @@ class GitService:
                 self._remember_mirror(repo_dir, prefix)
             else:
                 self._emit("[警告] 无法把 origin 恢复为源站，后续更新可能仍走镜像", "warn")
-        if self._submodule and rc == 0:
-            # G08-1 拉取子模块（clone --recurse-submodules 之外的补充 update --init）
-            self._emit(f"拉取子模块 {spec.display} …")
-            # G84-20：子模块更新也必须吃**单仓时间预算**。
-            # 原实现只传 timeout/retries：默认 time_budget_min=0（不限）时，一个卡住的
-            # 子模块（私有仓要凭据 / 巨大历史）能把整仓拖到 retries×600s，而外层预算
-            # 根本管不到它 —— 用户看到的是"这一批跑了一晚上还没结束"。
-            # 子模块失败本来就不影响主仓（见下方 warn），所以 retries 收为 0。
-            sm_rc, _ = run_git_ui(
-                ["git", "-C", str(repo_dir), "submodule", "update", "--init", "--recursive"],
-                str(self.root), self.on_line, label=spec.folder_name,
-                cancelled=self.cancelled, env=self._env(),
-                timeout=self.clone_timeout, retries=0, backoff=self._backoff,
-                budget=self.time_budget or None,
-            )
-            if self.cancelled():
-                res.status = SyncStatus.CANCELLED
-                res.action = SyncAction.CANCELLED
-                res.message = "已取消"
-                return res
-            if sm_rc != 0:
-                self._emit(f"[警告] 子模块拉取失败（不影响主仓库）：{spec.display}", "warn")
+        # 子模块更新移到最后（见降级链之后）：treeless/depth1 降级克隆成功时
+        # 也必须 init 子模块 —— 原实现挂在主克隆成功分支上，弱网降级后子模块
+        # 被静默跳过，仍报「克隆完成」。
         if rc != 0 and not self.cancelled():
             # G04-1 弱网降级：网络类失败 → 尝试 treeless 部分克隆（--filter=blob:none）
             # 显著减少传输量提升弱网成功率；成功则继续，失败则按原逻辑报错。
@@ -1526,7 +1537,7 @@ class GitService:
                            "（弱网降级）…", "warn")
                 self._safe_rmtree_partial(repo_dir)
                 _is_mirror = clone_url != source_url
-                treeless_cmd = ["git"]
+                treeless_cmd = ["git", *_LONG_PATH_FLAG]
                 if _is_mirror:
                     treeless_cmd += ["-c", "http.extraHeader="]
                 treeless_cmd += ["clone", "--progress", "--filter=blob:none"]
@@ -1547,7 +1558,7 @@ class GitService:
                     self._emit(f"{spec.display} treeless 仍失败，尝试 depth1 单分支"
                                "保命模式（完整历史未拉取）…", "warn")
                     self._safe_rmtree_partial(repo_dir)
-                    shallow_cmd = ["git"]
+                    shallow_cmd = ["git", *_LONG_PATH_FLAG]
                     if clone_url != source_url:
                         shallow_cmd += ["-c", "http.extraHeader="]
                     shallow_cmd += ["clone", "--progress",
@@ -1570,6 +1581,30 @@ class GitService:
                         res.degrade_path = "depth1"  # G81（N-5）：降级链留痕
                 elif rc == 0:
                     res.degrade_path = "treeless"  # G81（N-5）：降级链留痕
+        # G08-1 拉取子模块（clone --recurse-submodules 之外的补充 update --init）。
+        # 放在降级链**之后**：主克隆成功与 treeless/depth1 降级成功都要走到这里。
+        if self._submodule and rc == 0:
+            self._emit(f"拉取子模块 {spec.display} …")
+            # G84-20：子模块更新也必须吃**单仓时间预算**。
+            # 原实现只传 timeout/retries：默认 time_budget_min=0（不限）时，一个卡住的
+            # 子模块（私有仓要凭据 / 巨大历史）能把整仓拖到 retries×600s，而外层预算
+            # 根本管不到它 —— 用户看到的是"这一批跑了一晚上还没结束"。
+            # 子模块失败本来就不影响主仓（见下方 warn），所以 retries 收为 0。
+            sm_rc, _ = run_git_ui(
+                ["git", *_LONG_PATH_FLAG, "-C", str(repo_dir), "submodule", "update",
+                 "--init", "--recursive"],
+                str(self.root), self.on_line, label=spec.folder_name,
+                cancelled=self.cancelled, env=self._env(),
+                timeout=self.clone_timeout, retries=0, backoff=self._backoff,
+                budget=self.time_budget or None,
+            )
+            if self.cancelled():
+                res.status = SyncStatus.CANCELLED
+                res.action = SyncAction.CANCELLED
+                res.message = _MSG_CANCELLED
+                return res
+            if sm_rc != 0:
+                self._emit(f"[警告] 子模块拉取失败（不影响主仓库）：{spec.display}", "warn")
         if rc != 0:
             # 克隆失败：分类给出人类可读提示（平台限制 / 目录占用 / 通用）
             tail = "\n".join(self._last_clone_tail[-8:])
@@ -1613,8 +1648,42 @@ class GitService:
         self._canonicalize_mirror_origin(repo_dir, spec.url_https)
         before = self._head_sha(repo_dir)
         res.head_sha = before
-        # 空仓库（无头）已存在：hit 导入的空仓库，跳过 fetch 直接标记 empty
+        # 空仓库（无头）已存在：先 fetch 一轮再判定 —— 远端可能在本工具克隆
+        # 之后才 push 首个提交；原实现直接报「空仓库」返回，该仓库永远看不到更新
+        # （实测空克隆后 git fetch 可正常拿到 origin/main）。
         if not before:
+            rc_f, _ = run_git_ui(
+                ["git", *_LONG_PATH_FLAG, "fetch", "--progress", "--prune", "origin"],
+                str(repo_dir), self.on_line, label=spec.folder_name,
+                cancelled=self.cancelled, env=self._env(),
+                timeout=self.fetch_timeout, retries=0, backoff=self._backoff)
+            if self.cancelled():
+                res.status = SyncStatus.CANCELLED
+                res.action = SyncAction.CANCELLED
+                res.message = _MSG_CANCELLED
+                return res
+            branch = self._local_branch(repo_dir)
+            remote_sha = self._remote_head(repo_dir) if (rc_f == 0 and branch) else ""
+            if remote_sha:
+                mrc, _ = run_git_ui(
+                    ["git", *_LONG_PATH_FLAG, "merge", "--ff-only",
+                     f"origin/{branch}"],
+                    str(repo_dir), self.on_line, label=spec.folder_name,
+                    cancelled=self.cancelled, env=self._env(), timeout=120)
+                if self.cancelled():
+                    # 取消落在 ff 合并窗口：不得落穿成「空仓库（暂无提交）」
+                    res.status = SyncStatus.CANCELLED
+                    res.action = SyncAction.CANCELLED
+                    res.message = _MSG_CANCELLED
+                    return res
+                after = self._head_sha(repo_dir) if mrc == 0 else ""
+                if after:
+                    res.head_sha = after
+                    res.remote_sha = after
+                    res.status = SyncStatus.SUCCESS
+                    res.action = SyncAction.UPDATED
+                    res.message = "空仓库已有远端提交，已检出"
+                    return res
             res.status = SyncStatus.SUCCESS
             res.action = SyncAction.EMPTY
             res.message = "空仓库（暂无提交）"
@@ -1670,7 +1739,7 @@ class GitService:
 
         # 3) 冲突检测（含 rebase 中止兜底：先中止可能残留的 rebase 状态）
         try:
-            subprocess.run(["git", "-C", str(repo_dir), "rebase", "--abort"],
+            _run_quiet(["git", *_LONG_PATH_FLAG, "-C", str(repo_dir), "rebase", "--abort"],
                            capture_output=True, timeout=15)
         except Exception:
             pass  # 无 rebase 进行中 → 非 0 忽略
@@ -1842,7 +1911,7 @@ class GitService:
         if self.cancelled():
             res.status = SyncStatus.CANCELLED
             res.action = SyncAction.CANCELLED
-            res.message = "已取消"
+            res.message = _MSG_CANCELLED
             return False
         if rc != 0 and self.mirror_fallback:
             original = self._get_origin_url(repo_dir)
@@ -1915,7 +1984,7 @@ class GitService:
         if self.cancelled():
             res.status = SyncStatus.CANCELLED
             res.action = SyncAction.CANCELLED
-            res.message = "已取消"
+            res.message = _MSG_CANCELLED
             return False
         if rc != 0:
             res.status = SyncStatus.FAILED
@@ -1936,34 +2005,47 @@ class GitService:
             self._emit(
                 f"{spec.display} 无法判定远端新提交数（{remote_ref} 不可解析），"
                 "已尝试同步，请复核远端分支是否被重命名/删除", "warn")
-            run_git_ui(["git", "merge", "--ff-only", "@{upstream}"],
+            run_git_ui(["git", *_LONG_PATH_FLAG, "merge", "--ff-only", "@{upstream}"],
                        str(repo_dir), self.on_line, label=spec.folder_name,
-                       cancelled=self.cancelled, timeout=120,
+                       cancelled=self.cancelled, env=self._env(), timeout=120,
                        progress_detail=getattr(self, "send_progress_detail", None))
         elif commits_new > 0:
             self._emit(f"{spec.display} 有 {commits_new} 个新提交，执行快进合并 …")
             rc, _ = run_git_ui(
-                ["git", "merge", "--ff-only", "@{upstream}"],
+                ["git", *_LONG_PATH_FLAG, "merge", "--ff-only", "@{upstream}"],
                 str(repo_dir), self.on_line, label=spec.folder_name,
-                cancelled=self.cancelled, timeout=120,
+                cancelled=self.cancelled, env=self._env(), timeout=120,
                 progress_detail=getattr(self, "send_progress_detail", None),
             )
             if rc != 0:
+                if self.cancelled():
+                    res.status = SyncStatus.CANCELLED
+                    res.action = SyncAction.CANCELLED
+                    res.message = _MSG_CANCELLED
+                    return res
                 # 无法快进（分叉），尝试 rebase
                 self._emit("快进合并失败，尝试 rebase …", "warn")
                 rc, _ = run_git_ui(
-                    ["git", "rebase", "@{upstream}"],
+                    ["git", *_LONG_PATH_FLAG, "rebase", "@{upstream}"],
                     str(repo_dir), self.on_line, label=spec.folder_name,
-                    cancelled=self.cancelled, timeout=120,
+                    cancelled=self.cancelled, env=self._env(), timeout=120,
                     progress_detail=getattr(self, "send_progress_detail", None),
                 )
                 if rc != 0:
                     # 中止 rebase，保留原状态
                     try:
-                        subprocess.run(["git", "-C", str(repo_dir), "rebase", "--abort"],
-                                       capture_output=True, timeout=30)
+                        _run_quiet(
+                            ["git", *_LONG_PATH_FLAG, "-C", str(repo_dir), "rebase", "--abort"],
+                            capture_output=True, timeout=30)
                     except Exception:
                         pass
+                    # 取消不是冲突：用户主动停止时如实报「已取消」，
+                    # 否则失败面板/重试链会把它当成分叉冲突处理
+                    if self.cancelled():
+                        res.status = SyncStatus.CANCELLED
+                        res.action = SyncAction.CANCELLED
+                        res.message = _MSG_CANCELLED
+                        return res
                     res.status = SyncStatus.CONFLICT
                     res.action = SyncAction.CONFLICT
                     res.message = "合并/rebase 冲突，已中止"
@@ -1978,7 +2060,7 @@ class GitService:
     # ------------------------------------------------------------ helpers
     def _head_sha(self, repo_dir: Path) -> str:
         try:
-            r = subprocess.run(["git", "-C", str(repo_dir), "rev-parse", "HEAD"],
+            r = _run_quiet(["git", "-C", str(repo_dir), "rev-parse", "HEAD"],
                                capture_output=True, text=True,
                                encoding="utf-8", errors="replace", timeout=20)
             return r.stdout.strip() if r.returncode == 0 else ""
@@ -1988,7 +2070,7 @@ class GitService:
     def _remote_head(self, repo_dir: Path) -> str:
         branch = self._local_branch(repo_dir)
         try:
-            r = subprocess.run(
+            r = _run_quiet(
                 ["git", "-C", str(repo_dir), "rev-parse", f"origin/{branch}"],
                 capture_output=True, text=True,
                 encoding="utf-8", errors="replace", timeout=20,
@@ -2007,7 +2089,7 @@ class GitService:
         返回 -1 让调用方能把「未知」与「零」区分开，不再假报成功。
         """
         try:
-            r = subprocess.run(
+            r = _run_quiet(
                 ["git", "-C", str(repo_dir), "rev-list", "--count", f"HEAD..{remote_ref}"],
                 capture_output=True, text=True,
                 encoding="utf-8", errors="replace", timeout=30,

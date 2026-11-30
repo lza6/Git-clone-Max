@@ -241,7 +241,7 @@ def _detect_kind(root: Path, langs: dict[str, int]) -> str:
             meta = {}
         if isinstance(meta, dict) and isinstance(meta.get("bin"), (str, dict)):
             return "cli"
-        if isinstance(meta, dict) and meta.get("main") or meta.get("exports"):
+        if isinstance(meta, dict) and (meta.get("main") or meta.get("exports")):
             return "library"
     if _has_any(root, tuple(p for p, _ in _CLI_MARKERS)):
         return "cli"

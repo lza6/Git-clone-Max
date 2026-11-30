@@ -220,6 +220,7 @@ class Database(BackupMixin, SshKeyMixin, SearchMixin, RepoProfileMixin,
                     local_path=excluded.local_path,
                     default_branch=excluded.default_branch,
                     head_sha=excluded.head_sha,
+                    last_sync_at=excluded.last_sync_at,
                     updated_at=datetime('now','localtime')
                 """,
                 (spec.owner, spec.repo, spec.folder_name,
@@ -233,6 +234,8 @@ class Database(BackupMixin, SshKeyMixin, SearchMixin, RepoProfileMixin,
             ).fetchone()
             return int(row["id"])
 
+    # 注意：bulk 路径 = 本地扫描/元数据导入，**不是同步** —— 冲突分支不刷
+    # last_sync_at（重扫不得把「从未同步」洗成「刚同步」）。
     def bulk_upsert_repos(self, items) -> int:
         """批量 upsert（单事务 executemany），返回写入条数（P-perf：本地扫描导入提速）。
 
@@ -729,11 +732,13 @@ class Database(BackupMixin, SshKeyMixin, SearchMixin, RepoProfileMixin,
             if not owner or not repo:
                 continue
             spec = RepoSpec(owner=owner, repo=repo,
-                            url_https=str(item.get("url") or ""),
+                            # 与 upsert_repo 同一收口点：导入的 url 也必须剥凭据
+                            url_https=self._strip_url_creds(str(item.get("url") or "")),
                             folder_name=str(item.get("folder_name") or repo),
                             local_path=str(item.get("local_path") or ""))
-            with self._lock:
-                self._begin_immediate()
+            # write_txn：异常 rollback 再上抛。原实现手写 begin+commit，
+            # 中途 int(...) 失败会把事务悬到下一次任意写里被一并提交。
+            with self._lock, write_txn(self):
                 self._conn.execute(
                     """
                     INSERT INTO repos (owner, repo, folder_name, url, local_path, host,
@@ -752,7 +757,6 @@ class Database(BackupMixin, SshKeyMixin, SearchMixin, RepoProfileMixin,
                     "updated_at=datetime('now','localtime') WHERE id=?",
                     (str(item.get("tags") or ""), int(item.get("favorite") or 0),
                      str(item.get("note") or ""), int(item.get("excluded") or 0), rid))
-                self._conn.commit()
             n += 1
         return n
 

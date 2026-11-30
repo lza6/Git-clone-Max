@@ -192,10 +192,20 @@ def storage_overview(data_dir: Optional[Path], threshold_gb: int = 5) -> dict[st
 
 # ---------------------------------------------------------------- 阈值告警
 def _stale_alert(repo: dict[str, Any], stale_days: int, now: float) -> Optional[dict[str, Any]]:
+    """陈旧度告警。last_sync_at 兼容两种存量格式：epoch 秒（旧）与
+    "YYYY-mm-dd HH:MM:SS" 字符串（现行 DB 格式）——此前只 float() 后者，
+    恒抛 ValueError → last=None → 该告警在生产上从未触发过。"""
+    raw = repo.get("last_sync_at")
+    last: Optional[float] = None
     try:
-        last = float(repo.get("last_sync_at") or 0) or None
+        last = float(raw or 0) or None
     except (TypeError, ValueError):
-        last = None
+        import contextlib
+        import datetime as _dt
+        text = str(raw or "").strip()
+        if text:
+            with contextlib.suppress(ValueError):
+                last = _dt.datetime.strptime(text[:19], "%Y-%m-%d %H:%M:%S").timestamp()
     if last is None:
         return None
     d = (now - last) / 86400.0

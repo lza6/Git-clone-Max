@@ -110,8 +110,14 @@ class TestMcpInternals(unittest.TestCase):
                 run_stdio(self.tmp, allow_export=False)
         finally:
             sys.stdin, sys.stderr = old_stdin, old_stderr
-        # 未知方法/非法 JSON 不产出响应体（仅日志）
-        self.assertEqual(buf.getvalue().strip(), "")
+        # B5：带 id 的未知方法必须回 -32601（MCP 规范的请求-响应语义；
+        # 静默会让 2026-07-28 无状态客户端只能等超时才回退 initialize）。
+        # 非法 JSON 属于无法解析的输入（无 id 可回），仍然只记日志、不产出响应。
+        out = [line for line in buf.getvalue().splitlines() if line.strip()]
+        self.assertEqual(len(out), 1, "非法 JSON 不得产出响应；未知方法必须有一条")
+        resp = json.loads(out[0])
+        self.assertEqual(resp["id"], 1)
+        self.assertEqual(resp["error"]["code"], -32601)
 
 
 if __name__ == "__main__":

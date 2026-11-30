@@ -5,7 +5,7 @@
 > 这边是**跑了证明什么**（接缝 ↔ 用例 ↔ 最后结果）。
 > 只记录本轮真实运行过的结果；引用历史结果必须标日期。
 
-**最后更新**：2026-11-30（v9.25.0：Rev20 新增 S66–S68 感知调度投放、队列时间窗 UI、告警阈值设置）。各接缝的**引入版本**写在下表 S 行的括号里 —— 这里不再堆版本沿革（堆一行会让每次发版都撞版本守卫，且读者也读不出哪条是什么时候加的）。
+**最后更新**：2026-11-30（v9.26.0：Rev20 新增 S66–S68 感知调度投放、队列时间窗 UI、告警阈值设置）。各接缝的**引入版本**写在下表 S 行的括号里 —— 这里不再堆版本沿革（堆一行会让每次发版都撞版本守卫，且读者也读不出哪条是什么时候加的）。
 
 ---
 
@@ -95,6 +95,10 @@
 | S72 | **启动失败 → 恢复对话框（三动作）**（B4 / v9.24） | `ui/startup_recovery.run_recovery_dialog`（不读 settings/DB/主题） | `__main__` GUI 分支 try/except（失败 → error.log + 对话框 + 释放单实例锁） | ①信息收集/导出诊断包（redact 生效）/重置设置先备份为 `settings.corrupt-*`；②恢复路径仅 QtWidgets+stdlib；③恢复对话框异常不二次崩溃；④接线：`_build_gui_shell` 失败 → 对话框收到真实 traceback + 返回 1 + 单实例锁必释放 | `tests/test_b4_startup_recovery`（5）· `test_g85_diag_alone` |
 | S73 | **仓库画像 → 编目出口**（B5 / v9.24） | `app/catalog.build_catalog`（零 LLM，只读 db.list_repos） | CLI `--export-catalog` → `write_catalog`（原子写 json+md）· MCP 资源 `gcm://catalog` | ①画像为空的仓标 `not_probed` 而非 unknown；②URL 凭据打码；③md 表格转义竖线、状态不用字符符号；④CLI/MCP 两出口与同一 build 同源；⑤CLI 以只读连接打开库（首次运行/旧库才可写建表一次） | `tests/test_b5_catalog`（8）· `test_g84_mcp_resources` · `test_g56_contract` |
 | S74 | **超限登记 → 单一来源**（Rev21 P21-1） | `scripts/dev_metrics.ACCEPTED_OVERSIZED`（唯一事实源） | `tests/test_g79_repo_hygiene`（导入而非本地副本）+ `test_dev_metrics_registry_in_sync` | ①度量工具自报「一致=True」；②测试侧导入 scripts 单源；③删除集合项变异必红 | `tests/test_g79_repo_hygiene` · `test_doc_drift_guard` |
+| S75 | **git 子进程 → Windows 长路径**（B3 / v9.26） | `_LONG_PATH_FLAG`（`-c core.longpaths=true`，只在工作树物化点：clone/降级链/submodule/merge/rebase/abort） | `gcm/git/service.py` 各命令构建 | ①clone 命令首位含该参数对；②真实 file:// 深路径仓库（>260 字符）裸 clone 必败、service 命令必成（Windows E2E，POSIX skip） | `tests/test_rev24_fixes` |
+| S76 | **原生崩溃 → crash.log**（B1 / v9.26） | `exc_dump.install_faulthandler`（faulthandler，all_threads；不进诊断包——现场直写 fd 无法打码） | `__main__` GUI 入口与 error.log 并排安装 | ①访问违例子进程：crash.log 有 fatal 行与栈帧；②不安装的阴性对照不产生文件（非环境自带）；③幂等 | `tests/test_exc_dump.TestFaulthandler` |
+| S77 | **MCP 客户端 → 结构化输出/版本协商**（B5 / v9.26） | `mcp_server._SUPPORTED_PROTOCOL_VERSIONS` / `_tool_result` / `outputSchema` | initialize 回声协商 · tools/call content+structuredContent 双写 · 未知方法 -32601 | ①支持版本回声、未知版本回最新；②structuredContent 过 outputSchema 且与 content 文本同源；③空库与真库 status 同形状；④tools/list 两次字节一致；⑤契约导出 `--check` 绿 | `tests/test_rev24_fixes.TestMcpB5` · `test_g56_mcp*` · `export_contract --check` |
+| S78 | **app.log 格式 → 版本/线程字段**（7bo / v9.26） | `applog._ContextFilter` + 格式串 6 字段 | RotatingFileHandler formatter | 字段位置断言：级别/版本=包版本/线程名非空 | `tests/test_applog` |
 
 ---
 

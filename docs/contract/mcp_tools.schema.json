@@ -18,7 +18,25 @@
         },
         "type": "object"
       },
-      "name": "list_repos"
+      "name": "list_repos",
+      "outputSchema": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "repos": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "repos"
+        ],
+        "type": "object"
+      }
     },
     {
       "annotations": {
@@ -40,7 +58,25 @@
         ],
         "type": "object"
       },
-      "name": "search_repos"
+      "name": "search_repos",
+      "outputSchema": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "repos": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "repos"
+        ],
+        "type": "object"
+      }
     },
     {
       "annotations": {
@@ -80,7 +116,41 @@
         "properties": {},
         "type": "object"
       },
-      "name": "status"
+      "name": "status",
+      "outputSchema": {
+        "properties": {
+          "status": {
+            "properties": {
+              "by_host": {
+                "type": "object"
+              },
+              "failed_syncs": {
+                "type": "integer"
+              },
+              "success_syncs": {
+                "type": "integer"
+              },
+              "total_repos": {
+                "type": "integer"
+              },
+              "total_syncs": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total_repos",
+              "total_syncs",
+              "success_syncs",
+              "failed_syncs"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      }
     },
     {
       "annotations": {

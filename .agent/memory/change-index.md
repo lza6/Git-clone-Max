@@ -155,3 +155,10 @@ owner: memory-keeper
 | `scripts/dev_metrics.py` / `tests/test_g79_repo_hygiene.py` | 超限登记单一来源（tests 导入 scripts）；新增同步守卫 | Rev21 | 改登记集合只改 dev_metrics 一处 |
 | 文档/台账 | README 功能表 4 处、data-model v9、test_ledger S69–S74、CLAUDE 规模数字、`docs/agent-quickstart.md`、`scripts/realcalls_quickstart.py` | Rev21/B | `doc_drift_check` DRIFT 0；`i18n_coverage` I18N OK |
 | 测试 | 新增 `test_b1_scheduler_ledger` / `test_b2_instance_bus` / `test_b3_path_guard` / `test_b4_startup_recovery` / `test_b5_catalog`；测试文件 230→235 | B 批 | `_EXPECTED_TEST_FILES` 已同步 235 |
+| `gcm/mcp_contract.py`（新）/ `mcp_server.py` | 协议常量/outputSchema/tool_result 拆出（800 行预算）；initialize 协商、content/structuredContent、-32601、坏帧守卫 | B5/Rev24 | 改工具形状必跑 test_g56_mcp* + export_contract --check |
+| `gcm/app/exc_dump.py` / `__main__.py` | `install_faulthandler`→crash.log（不进诊断包）；GUI 入口与 error.log 并排 | B1 | test_exc_dump.TestFaulthandler（真实访问违例正/负例） |
+| `gcm/git/service.py` | `_LONG_PATH_FLAG` 全链路、`_run_quiet`（CREATE_NO_WINDOW 全覆盖）、子模块块移到降级链后、空仓 fetch 复活、merge/rebase 补 env、取消→CANCELLED、分类链单源 | B3/Rev24 | 深路径 E2E + git 层回归 102 例；行数 2106（drift 守卫） |
+| `gcm/app/applog.py` | 6 字段格式（版本/线程 Filter） | 7bo | test_applog 位置断言 |
+| `gcm/app/engine.py` | 预检只认 success、退避接线分类化、去重 normcase | Rev24 | test_rev24_fixes.TestEngineAuditFixes/TestAdaptive 夹具同步 |
+| `gcm/db/repo_db.py` | 导入 write_txn+剥凭据、upsert 刷 last_sync_at（bulk 不刷） | Rev24 | TestDbAuditFixes 3 例 |
+| `gcm/http_api.py` / `cli.py` / `util/oplog.py` | CL 校验(isdigit)、--cli 任意位剥离、prune/oplog/CSV 出口打码 | Rev24 | 裸 socket E2E + cli 顺序用例 |

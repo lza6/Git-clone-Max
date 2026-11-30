@@ -39,7 +39,8 @@ def _result(spec: RepoSpec, status: SyncStatus, ms: int = 1000) -> SyncResult:
               else SyncAction.FAILED if status == SyncStatus.FAILED
               else SyncAction.CLONED)
     return SyncResult(spec=spec, status=status, action=action,
-                      message="x", duration_ms=ms,
+                      message="fatal: unable to access: Connection timed out",
+                      duration_ms=ms,
                       started=time.time(), ended=time.time() + ms / 1000)
 
 

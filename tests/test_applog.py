@@ -32,11 +32,16 @@ class TestApplog(unittest.TestCase):
         self.assertIn("hello|world", text)
         self.assertIn("warn-msg", text)
         self.assertIn("err-msg", text)
-        # 结构化格式：时间|级别|模块|消息
+        # 结构化格式：时间|级别|模块|版本|线程|消息
         first = text.splitlines()[0]
         parts = first.split("|")
-        self.assertGreaterEqual(len(parts), 4)
+        self.assertGreaterEqual(len(parts), 6)
         self.assertIn(parts[1], ("INFO", "WARNING", "ERROR"))
+        # 7bo：版本 + 线程字段（字段命名借 OTel，不引入依赖）
+        from gcm import __version__
+        self.assertEqual(parts[3], __version__, "app.log 每行应带进程版本")
+        self.assertTrue(parts[4], "app.log 每行应带线程名")
+        self.assertEqual(parts[4], "MainThread")
 
     def test_lazy_init_without_path_then_with(self):
         # 先无 path 调用（无 handler 不落盘），再带 path：仍能落盘

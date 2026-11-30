@@ -8,6 +8,10 @@
 
 ## 0. 前置
 
+> **Immutable Releases 已开启（b1j，2026-11-30）**：发布后的 tag 与资产**不可修改**，
+> 自动生成 release attestation。资产有错只能 **bump 补丁版重发，不能替换**——
+> 发布前务必本地跑完 health_check 并核对 sha256，发错包的成本是一个新版本。
+
 - [ ] `python -m unittest discover -s tests` → 全绿（记录 Ran N tests OK）
 - [ ] `python -m coverage run --source=gcm scripts/ci_run_fast.py && python -m coverage report`
       → 快集 TOTAL ≥ 门禁（Windows 81 / POSIX 80，见 `.github/workflows/ci.yml` 的 `COVERAGE_FAIL_UNDER`）

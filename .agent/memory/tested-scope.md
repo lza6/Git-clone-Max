@@ -448,3 +448,11 @@ EPIPE 还是 ECONNRESET 是 OS 内核时序决定的，同一平台都会变。�
 - 快集三次：2448 绿 → 2451 红（vulture 死参数 + test_main fake 缺符号，自查引入当轮修复）→ **2451 绿 / 81%**（21580 stmts）。
 - 定向 51 例 OK；GUI main() 路径冒烟 `MAIN_RC=0`（真实 Qt 警告落盘）；CLI --json 契约 OK。
 - 教训：新增跨模块导入行必须同步 `test_main` 的 sys.modules fake（同类顺序依赖第二例，第一例是 671938f 的 instance_bus）；vulture 门禁在快集内，删参数/删符号前先本地跑 `tests.test_g84_quality_gates`。
+
+## 2026-11-30 · Rev24 / v9.26.0（B1+B3+B5+7bo+审计修复 30 项）
+- 快集：2498 例（发版门禁终值见 evidence/rev24-batch.json）；覆盖率 81%（Windows 门禁 81，POSIX 80）。
+- 新增守卫：tests/test_rev24_fixes（38 例：B3 深路径 file:// E2E、空仓复活、MCP 协商/structuredContent/坏帧、队列单批、预检只认成功、退避接线、DB 导入事务/剥凭据/last_sync_at、告警双格式、release 末次重试、archive 相对路径、CLI 旗标顺序、HTTP 裸 socket Content-Length、UI 撤销/并发标签/end_bulk）。
+- 定向回归：engine/队列 74 · git 层 102 · db/prune/alert 86 · UI/settings 112 · 契约/事件/重试 188 · MCP 58 全 OK。
+- 门禁：ruff 0 · mypy 162 文件 Success · DRIFT 0 · I18N OK · export_contract --check OK。
+- 真机：混合 DPI 双屏（跨屏 150%→100%、900x480 钳制裁 约690x414、首启清单完整），evidence/rev24-ui-smoke.json。
+- 坑：bump 会机械改写 README 沿革标注（v9.25.0 能力上线版本被改成新版本）——已还原并进 docs_freshness 白名单；白名单理由不得含当前版本字面量（撞 g84 载体覆盖守卫）。except 预算与 i18n 字数均按出现次数计——复用常量/既有字面量。

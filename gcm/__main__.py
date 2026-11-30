@@ -170,10 +170,11 @@ def main(argv=None) -> int:
         from gcm.cli import _print_help
         return _print_help()
 
+    # S-01：app.log 默认路径必须先于任何可能失败的挂载/开库动作 ——
+    # 否则 event sink 挂载失败时 applog.warn 无处可落（logger 无 handler 且不 propagate）。
+    _init_applog(portable=flags["portable"])
     # G84-5：事件落盘在**唯一入口**挂载，三种形态（GUI / --cli / --cli --serve）都覆盖
     _enable_event_sink(portable=flags["portable"])
-    # S-01：app.log 默认路径同样在唯一入口挂载（必须早于任何 Database/开库动作）
-    _init_applog(portable=flags["portable"])
 
     # G49-3：CLI 批量克隆模式（离屏，不创建 GUI 窗口）
     if flags["cli"]:
@@ -203,8 +204,15 @@ def main(argv=None) -> int:
         return 0
 
     # G06-3 全局异常兜底：未捕获异常写 data/error.log
-    from gcm.app.exc_dump import install_excepthook, install_qt_message_handler
+    from gcm.app.exc_dump import (
+        install_excepthook,
+        install_faulthandler,
+        install_qt_message_handler,
+    )
     install_excepthook(data_dir / "error.log")
+    # B1：原生崩溃栈（faulthandler）→ crash.log。与 error.log 分开：崩溃现场
+    # 直写 fd、无法打码（含用户路径），故该文件不进诊断包（见 exc_dump 注释）。
+    install_faulthandler(data_dir / "crash.log")
     # Qt 消息（qWarning/qCritical/qFatal）进同一 error.log；Qt 符号在此注入，
     # gcm/app 层不 import Qt（G80 边界）。qFatal 的「遗言」即 0xC0000409 证据。
     from PyQt6.QtCore import qInstallMessageHandler as _qInstallMsg

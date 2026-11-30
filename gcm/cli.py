@@ -404,8 +404,9 @@ def main(argv: list[str] | None = None) -> int:
     """
     from gcm import __version__
     args = list(sys.argv[1:] if argv is None else argv)
-    if args and args[0] == "--cli":
-        args = args[1:]
+    # --cli 可能出现在任意位置（`--json --cli urls.txt` 与 `--cli --json urls.txt`
+    # 等价）；只剥 argv[0] 时前者会把 "--cli" 当成输入文件名 → 读取失败 exit 2。
+    args = [a for a in args if a != "--cli"]
     if "--help" in args or "-h" in args:
         return _print_help()
     json_mode = "--json" in args
@@ -563,7 +564,8 @@ def main(argv: list[str] | None = None) -> int:
                               "skipped_protected": counts["skipped_protected"],
                               "skipped_dangerous": counts["skipped_dangerous"],
                               "reported": counts["reported"],
-                              "items": [{"folder": it.folder_name, "url": it.url,
+                              "items": [{"folder": it.folder_name,
+                                         "url": _redact(str(it.url)),
                                          "remote_gone": it.remote_gone,
                                          "protected": it.protected,
                                          "db_removed": it.db_removed,

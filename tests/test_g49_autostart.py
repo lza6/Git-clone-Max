@@ -82,3 +82,31 @@ class TestSetAutostart(unittest.TestCase):
             ok, msg = autostart.set_autostart(True)
         self.assertFalse(ok)
         self.assertIn("boom", msg)
+
+class TestAutostartIdempotentDelete(unittest.TestCase):
+    """Rev24：删除不存在任务（组策略清理等）必须幂等成功，不得误报失败。"""
+
+    @unittest.skipIf(os.name != "nt", "schtasks 语义仅 Windows")
+    def test_delete_absent_task_is_success(self):
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            return mock.Mock(returncode=1, stderr="ERROR: 系统找不到指定的文件。",
+                             stdout="")
+
+        with mock.patch.object(autostart.subprocess, "run", side_effect=fake_run):
+            ok, msg = autostart.set_autostart(False)
+        self.assertTrue(ok, msg)
+        self.assertEqual(calls[0][:2], ["schtasks", "/Delete"])
+        self.assertEqual(calls[1][:2], ["schtasks", "/Query"], "必须用 /Query 复核")
+
+    @unittest.skipIf(os.name != "nt", "schtasks 语义仅 Windows")
+    def test_delete_failure_when_task_still_exists(self):
+        def fake_run(cmd, **kw):
+            rc = 1 if cmd[1] == "/Delete" else 0
+            return mock.Mock(returncode=rc, stderr="denied", stdout="")
+
+        with mock.patch.object(autostart.subprocess, "run", side_effect=fake_run):
+            ok, msg = autostart.set_autostart(False)
+        self.assertFalse(ok, "任务仍在（/Query 成功）时删除失败必须如实报错")

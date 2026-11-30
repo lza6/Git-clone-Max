@@ -43,3 +43,19 @@
 - **Scoop 清单**：winget 已覆盖同一人群，多通道多一份漂移。
 - **MCP 工具列表重排 / hint**：静态有序 + 注解 + 服务端强制只读，2026 规范已满足。
 - **GitHub Immutable Releases**：前轮已 P2 登记，结论成立，不重复立项。
+
+## 4. B7 签名资格判定（2026-11-30 执行，出自一手文档 16 页）
+
+**裁决：归档不申请。** 重启条件 = 下列两条同时满足：①许可证问题已修正；②有可举证的声誉
+（单版本下载数百量级，或可填进申请表的媒体/社区引用）。
+
+| 维度 | 结论 | 依据 |
+|---|---|---|
+| 格式支持 | 通过。PE/Authenticode（`<authenticode-sign>` ≡ SignTool）；onefile 无专属限制；PyInstaller 无 Windows 签名选项 → 顺序必须是 打包→签名→再算哈希/health_check | docs.signpath.io/artifact-configuration、pyinstaller.org/usage |
+| 资格 | **不达标**，卡在「可执行程序需可验证声誉」（申请必填 Reputation 字段） | signpath.org/terms、/apply |
+| 构建来源 | 强制 trusted build：仅 GitHub Actions workflow artifact、GitHub 托管 runner、启用后只能 CI 提交 | docs.signpath.io/trusted-build-systems/github |
+| SmartScreen | 签名首版**仍会警告**（微软 2026 文档：哈希/证书信誉需积累数周数百次干净安装）；EV 不再绕过 | learn.microsoft.com/…/smartscreen-reputation |
+| 免费额度 | OSS 计划免费；无公布配额数字（未确认，不作结论）；每次签名请求 ≤100 文件、每次发布人工批准 | signpath.org、docs.signpath.io/editions-explained |
+| 附带发现 | **MIT 声明与 PyQt6（GPLv3/商业双授权）冲突** —— 分发合规问题独立存在，已立 beads 工单（改 GPLv3 / 商业授权 / PySide6 三选一，需用户拍板） | riverbankcomputing.com/commercial/license-faq |
+
+签名接入工作量（若将来重启）：首次约 0.5–1 人日（README 政策段 + 申请表 + artifact config + CI 重排），此后每次发布多一次人工审批。

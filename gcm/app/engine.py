@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 import uuid
@@ -32,6 +33,19 @@ from .errors import classify_error
 from .event_bus import EventBus, EventType
 from .mirrors import normalize_mirror_prefix
 from .worker import CancelFlag, CloneWorker, TaskPayload
+
+
+def _host_backoff_signal(res: SyncResult) -> str:
+    """host 退避信号：'up'=可重试失败需抬升；'down'=成功需清零；''=中性。
+
+    旧实现对**所有** FAILED 一律 on_failure：一份含若干 404/私有仓的清单会把
+    宿主级退避抬到 300s，连带拖慢同 host 的正常仓库。不可重试失败（404/403/
+    磁盘满/平台限制）与 host 健康无关，不得惩罚；判据复用 classify_error
+    （「能否自动重试」的唯一来源）。
+    """
+    if res.status == SyncStatus.FAILED:
+        return "up" if classify_error(res.message or res.detail or "").retryable else ""
+    return "down"
 
 # G43-1②：git 输出行合并窗口（毫秒）与立即冲刷阈值（行数）
 _LINE_WINDOW_MS = 250
@@ -995,7 +1009,11 @@ class SyncEngine(QObject):
         """
         groups: OrderedDict[str, list[RepoSpec]] = OrderedDict()
         for s in specs:
-            key = s.local_path or s.folder_name  # 目标目录键（含 @tag 后缀）
+            # 目标目录键（含 @tag 后缀）。normcase：Windows 文件系统大小写不敏感，
+            # `Foo__Bar` 与 `foo__bar` 是同一物理目录 —— 不去重会让两个 worker
+            # 并发写同一目录（一个 already exists，甚至交错写坏 .git）。
+            # 与 batch_plan 预览的 normcase 口径一致。
+            key = os.path.normcase(s.local_path or s.folder_name)
             groups.setdefault(key, []).append(s)
         return groups
 
@@ -1074,6 +1092,12 @@ class SyncEngine(QObject):
         key = f"{spec.owner}/{spec.repo}"
         for item in self._progress.get("finished", []):
             if item.get("key") == key:
+                # 只有上一次**真正成功**才算已完成。失败/取消（尤其 clone 被
+                # 中途 kill 留下的半成品 .git 目录）必须重新同步 —— 旧行为把
+                # 这类记录当「已完成」跳过，还经 _mark_done 把记录改写为
+                # SUCCESS，一次取消就把该仓永久钉死、永不重试。
+                if str(item.get("status") or "") != SyncStatus.SUCCESS.value:
+                    break
                 target = Path(spec.local_path or self.root / spec.folder_name)
                 if target.exists() and (target / ".git").exists():
                     return (SyncStatus.SUCCESS, f"已完成，跳过（{item.get('message','')}）")
@@ -1472,13 +1496,15 @@ class SyncEngine(QObject):
                 _persist_guarded()
         # 进度内存态登记
         self._mark_done(f"{res.spec.owner}/{res.spec.repo}", res.status, res.message)
-        # 批次②：感知调度——成功清零该 host 退避；失败抬升退避并登记耗时样本
-        # （慢 worker 判定用中位数比，不改变重试判据——classify_error 仍是唯一来源）
+        # 批次②：感知调度——成功清零该 host 退避；**可重试**失败抬升退避并登记
+        # 耗时样本（不可重试失败如 404/403 与 host 健康无关，不得连带惩罚同 host
+        # 的正常仓库；判据复用 classify_error 单一来源）。
         try:
             _host = self._host_for(res.spec)
-            if res.status == SyncStatus.FAILED:
+            _signal = _host_backoff_signal(res)
+            if _signal == "up":
                 self._host_backoff.on_failure(_host)
-            else:
+            elif _signal == "down":
                 self._host_backoff.on_success(_host)
             if getattr(res, "duration_ms", 0):
                 elapsed = res.duration_ms / 1000.0
