@@ -126,3 +126,9 @@ bd prime                # Refresh Beads context
 
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
 <!-- END BEADS CODEX SETUP -->
+## 项目规则入口（所有 agent 必读）
+
+本仓库的**唯一项目约定源**是 `CLAUDE.md`（含红线表、反假闭环、验证证据规则、目录职责）与
+`.agent/rules.md`（AI 协作铁律）；`policy.md` 是交付门禁；`.agent/memory/` 是历史审计/已知问题/
+已验证范围。非 Claude agent 在动手前至少读 `CLAUDE.md` 的 §5（红线）与 §6（已知边界）。
+
