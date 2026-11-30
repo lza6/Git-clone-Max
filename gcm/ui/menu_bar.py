@@ -100,6 +100,9 @@ def build_menu_bar(owner: QMainWindow) -> Any:
     m_tools.addAction(_act(owner, tr("失败汇总…"), "_open_failure_dialog"))
     m_tools.addAction(_act(owner, tr("重试队列…"), "_open_retry_dialog"))
     m_tools.addAction(_act(owner, tr("后台任务…"), "show_background_jobs"))
+    # B5：折叠态进度区工具行整行让位后，过滤框不可见 —— 这里给同一过滤器的
+    # 常驻可发现入口（菜单栏在任何窗口高度都可达）。
+    m_tools.addAction(_act(owner, tr("过滤进度…"), "_prompt_progress_filter"))
     m_tools.addSeparator()
     m_tools.addAction(_act(owner, tr("统计中心…"), "show_statistics"))
     m_tools.addAction(_act(owner, tr("导出诊断包…"), "_export_diag_bundle"))

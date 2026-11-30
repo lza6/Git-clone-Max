@@ -213,6 +213,17 @@ def main() -> int:
         sb.setValue(0)
     except Exception:
         pass
+    # 设置页主题复查（B4 验收：启动组网格在浅色/高对比下同布局）
+    for _t in ("light", "hc"):
+        win.settings.theme = _t
+        _th.apply_theme(_t)
+        win.setStyleSheet(win._themed_qss())
+        _pump(80)
+        _save(win, f"tab_settings_{_t}_1440x900")
+    win.settings.theme = "deep"
+    _th.apply_theme("deep")
+    win.setStyleSheet(win._themed_qss())
+    _pump(60)
     # 管理页小屏
     win.tabs.setCurrentIndex(1)
     win.resize(1024, 768)

@@ -8,13 +8,19 @@
 """
 from __future__ import annotations
 
-from PyQt6.QtWidgets import QCheckBox, QGridLayout, QLabel, QSpinBox
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QLabel, QSpinBox
 
 from ..i18n import tr
 
 
 def add_power_rows(owner, settings, layout: QGridLayout, start_row: int) -> int:
-    """往「启动与后台运行」组追加电源两行。返回下一可用行号。"""
+    """把电源设置排进「启动与后台运行」的两列网格。返回下一可用行号。
+
+    B4：`ck_prevent_sleep` 落在 `(start_row, 1)` —— 左列由调用方放的关窗行为
+    复选框占用；`ck_sleep_after_batch` 与「睡眠倒计时」同排 `start_row + 1`，
+    右列最后空位由此填满。
+    """
     owner.ck_prevent_sleep = QCheckBox(tr("批次进行期间阻止系统休眠"))
     owner.ck_prevent_sleep.setChecked(
         bool(getattr(settings, "prevent_sleep_during_batch", False)))
@@ -43,9 +49,12 @@ def add_power_rows(owner, settings, layout: QGridLayout, start_row: int) -> int:
     owner.spin_sleep_after_sec.valueChanged.connect(
         owner.settings_panel.wiring.save_sleep_after_seconds)
 
-    layout.addWidget(owner.ck_prevent_sleep, start_row, 0, 1, 2)
-    layout.addWidget(owner.ck_sleep_after_batch, start_row + 1, 0, 1, 2)
+    layout.addWidget(owner.ck_prevent_sleep, start_row, 1, Qt.AlignmentFlag.AlignLeft)
+    layout.addWidget(owner.ck_sleep_after_batch, start_row + 1, 0, Qt.AlignmentFlag.AlignLeft)
     owner.lbl_sleep_after_sec = QLabel(tr("睡眠倒计时（秒）"))
-    layout.addWidget(owner.lbl_sleep_after_sec, start_row + 2, 0)
-    layout.addWidget(owner.spin_sleep_after_sec, start_row + 2, 1)
-    return start_row + 3
+    _sleep_row = QHBoxLayout()
+    _sleep_row.setSpacing(8)
+    _sleep_row.addWidget(owner.lbl_sleep_after_sec)
+    _sleep_row.addWidget(owner.spin_sleep_after_sec, 1)
+    layout.addLayout(_sleep_row, start_row + 1, 1)
+    return start_row + 2

@@ -1327,5 +1327,8 @@ EN = {
     '已重置': 'Settings reset',
     '设置已备份到：{}': 'Settings backed up to: {}',
     '重置后请重新启动应用。': 'Please restart the application after resetting.',
+    '过滤进度…': 'Filter progress…',
+    '过滤进度': 'Filter progress',
+    '按仓库名过滤进度表（留空 = 显示全部）：': 'Filter the progress table by repository name (empty = show all):',
 
 }

@@ -1,0 +1,72 @@
+{
+  "task_id": "rev23-b4b5",
+  "title": "UIUX 审查计划 B4+B5 落地与 v9.25.0 发布",
+  "status": "done",
+  "timestamp": "2026-11-30T11:15:00+08:00",
+  "version": "9.25.0",
+  "commands_executed": [
+    {"cmd": "python scripts/changelog.py build --version 9.25.0 --no-date", "exit_code": 0, "output_tail": "已聚合 6 条碎片为 9.25.0 条目；碎片归档到 changelog.d/_archive/9.25.0/"},
+    {"cmd": "python scripts/bump_version.py --to 9.25.0 --write --allow-dirty", "exit_code": 0, "output_tail": "版本守卫通过（20+ 载体一次改完）"},
+    {"cmd": "python -m unittest tests.test_g66_patch.TestContractVersionSingleSource tests.test_g66_patch.TestPackagingVersionSync tests.test_g81_changelog", "exit_code": 0, "output_tail": "20 tests OK"},
+    {"cmd": "python -m unittest tests.test_rev23_fixes -v", "exit_code": 0, "output_tail": "Ran 8 tests OK"},
+    {"cmd": "python -m unittest tests.test_g68_settings_ui tests.test_settings_scroll tests.test_rev12_usability tests.test_rev22_fixes tests.test_g76_wiring tests.test_g70_ui_upgrade", "exit_code": 0, "output_tail": "Ran 112 tests OK"},
+    {"cmd": "python -m unittest tests.test_g79_repo_hygiene tests.test_ui_compact_visibility tests.test_g75_visual_system", "exit_code": 0, "output_tail": "Ran 60 tests OK (skipped=1)"},
+    {"cmd": "python scripts/ci_run_fast.py", "exit_code": 0, "output_tail": "合计：Ran 2458 tests · failures=0 errors=0 skipped=6"},
+    {"cmd": "python -m unittest discover -s tests", "exit_code": 0, "output_tail": "全量慢集 exit 0 全绿"},
+    {"cmd": "python -m coverage run --source=gcm scripts/ci_run_fast.py && python -m coverage report", "exit_code": 0, "output_tail": "TOTAL 21595 3622 5534 977 81%（门禁 81 达线）"},
+    {"cmd": "ruff check gcm && mypy gcm", "exit_code": 0, "output_tail": "All checks passed! / Success: no issues found in 161 source files"},
+    {"cmd": "python scripts/i18n_coverage.py", "exit_code": 0, "output_tail": "I18N OK"},
+    {"cmd": "python scripts/doc_drift_check.py", "exit_code": 0, "output_tail": "DRIFT 0"},
+    {"cmd": "python -m gcm --cli --json <无效输入文件>", "exit_code": 2, "output_tail": "{\"version\":\"9.25.0\",\"ok\":false,\"invalid\":[{\"code\":2,\"message\":\"无有效仓库地址\",\"redacted\":\"无有效仓库地址\"}]}"},
+    {"cmd": "python scripts/ui_screenshot_audit.py reports/ui-9.25.0", "exit_code": 0, "output_tail": "40 张截图，OUT: reports/ui-9.25.0"},
+    {"cmd": "python scripts/pixel_diff.py <改动前基线> reports/ui-9.25.0", "exit_code": 0, "output_tail": "4 项差异全部归因：2 项 B4 预期布局改动 + 2 项随机临时路径/时间戳数据噪声；新增 2 张主题截图"},
+    {"cmd": "python scripts/bench_resize.py", "exit_code": 0, "output_tail": "over_budget 0；first_frame_moves 0；late_moves 0"},
+    {"cmd": "python scripts/bench_scale.py", "exit_code": 0, "output_tail": "3000 仓 list_repos 14.88ms / page50 0.69ms / search 5.08ms / set_rows 6.57ms / prune@100k 238.4ms"},
+    {"cmd": "python -m PyInstaller --noconfirm Git-clone-Max.spec", "exit_code": 0, "output_tail": "Build complete! dist/Git-clone-Max.exe（43,312,472 B）"},
+    {"cmd": "python scripts/build_portable_zip.py && --check", "exit_code": 0, "output_tail": "[OK] 便携版 zip 未过期（486 条目，82,947,450 B）"},
+    {"cmd": "python scripts/health_check.py --json evidence/v9250-health.json", "exit_code": 0, "output_tail": "archive_version 9.25.0 / started_ok true / smoke_ms 2305 / repos_db_created true"},
+    {"cmd": "python scripts/gen_winget_manifest.py --out packaging/winget && --check", "exit_code": 0, "output_tail": "[OK] 清单与产物一致（9.25.0 · 5ddf8275f088…）"},
+    {"cmd": "python scripts/publish_release.py --dry-run", "exit_code": 0, "output_tail": "[DRY] 校验通过（Release v9.25.0 将新建，上传 43,312,472 B）"}
+  ],
+  "files_changed": [
+    "gcm/ui/settings_groups.py（B4：9 复选框两列等宽网格，margins 8 / hspacing 16，AlignLeft；保持 800 行）",
+    "gcm/ui/settings_power.py（B4：电源两项排进网格右列/次行，睡眠倒计时 HBox，AlignLeft）",
+    "gcm/ui/menu_bar.py（B5：工具菜单「过滤进度…」转发 _prompt_progress_filter）",
+    "gcm/ui/main_window.py（B5：_prompt_progress_filter 复用 progress_filter，预填/留空清除）",
+    "gcm/i18n/zh.py / gcm/i18n/en.py（3 词条双字典）",
+    "tests/test_rev23_fixes.py（新增守卫 8 例：网格 span / 无重复 cell / 反向自检 / 菜单过滤 / 折叠态 / 取消）",
+    "scripts/ui_screenshot_audit.py（设置页 light/hc 主题截图）",
+    "docs/design-system.md（§6 复选框组两列网格规则、折叠让位替代入口规则）",
+    "docs/验证记录-2026-11-30-Rev23.md（本文件同批）",
+    "docs/archive/plans/20261130/archive-manifest.md（计划书归档墓碑）",
+    ".agent/memory/decisions.md（D49 网格选型 / D50 过滤入口）",
+    "changelog.d/_archive/9.25.0/（6 条碎片归档）",
+    "gcm/_changelog_data.py（9.25.0 条目）",
+    "版本载体 20+ 处（bump_version 自动：__init__/pyproject/spec/installer.iss/README/agent-contract/schema/plugin.json/server.json/winget 等）",
+    "CLAUDE.md / README.md / docs/architecture.md / test_ledger.md（行数、测试文件数、版本同步）"
+  ],
+  "tests": [
+    {"name": "tests.test_rev23_fixes", "type": "unit+gui", "status": "pass", "evidence": "8/8（含反向自检与折叠态场景）"},
+    {"name": "快集 ci_run_fast", "type": "regression", "status": "pass", "evidence": "Ran 2458 failures=0 errors=0 skipped=6（收口前）；收口后 coverage 口径 exit 0"},
+    {"name": "全量 discover", "type": "regression", "status": "pass", "evidence": "exit 0"},
+    {"name": "定向回归 6 文件", "type": "regression", "status": "pass", "evidence": "112 例 OK"},
+    {"name": "守卫 3 文件", "type": "guard", "status": "pass", "evidence": "60 例 OK（skipped=1 平台条件）"},
+    {"name": "版本契约/changelog/winget", "type": "contract", "status": "pass", "evidence": "11+9 例 OK；winget --check OK"},
+    {"name": "CLI 契约冒烟", "type": "e2e", "status": "pass", "evidence": "无效输入 exit 2 + 结构化 JSON"},
+    {"name": "截图审计", "type": "visual", "status": "pass", "evidence": "40 张 exit 0；pixel_diff 差异逐条归因"},
+    {"name": "health_check（exe 真启动）", "type": "e2e", "status": "pass", "evidence": "started_ok true / smoke_ms 2305 / version 9.25.0"}
+  ],
+  "coverage_summary": {"tool": "coverage.py（快集口径）", "total_percent": 81, "gate": 81, "result": "pass"},
+  "seams_touched": ["S05 设置控件→落盘（新增控件布局，保存回调未变）", "S04 DB→UI 模型（过滤命令复用既有过滤链路）"],
+  "mock_scenarios_covered": ["QInputDialog.getText mock（确认/取消两路径）", "折叠态 1024×700 布局断言"],
+  "benchmarks": {
+    "bench_resize": {"over_budget": 0, "first_frame_moves": 0, "late_moves": 0, "rows": 24},
+    "bench_scale": {"insert_ms_3000": 6627.4, "list_repos_ms": 14.88, "page50_ms": 0.69, "search_like_ms": 5.08, "model_set_rows_ms": 6.57, "prune_100k_ms": 238.4}
+  },
+  "review": {"verdict": "Approve", "blocking": 0, "suggestions_closed": 3, "note": "AlignLeft 点击热区 / 无重复 cell 守卫 / 测试显式 zh 全部收口"},
+  "limitations": [
+    "英文模式菜单文案未做截图复查（i18n 覆盖率测试覆盖字典同步）",
+    "对话框像素差异（local_repos/event_stream）为随机临时路径与时间戳噪声，截图脚本未固定该随机源",
+    "真机项（多显示器 13k / 撤销与读屏 cuz）状态未变，本轮不触及"
+  ]
+}

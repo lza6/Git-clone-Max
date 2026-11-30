@@ -106,11 +106,10 @@ def _build_group_startup(owner: MainWindow, settings: Settings):
     """启动与后台运行（开机自启 / 托盘 / 自动清空 / 剪贴板 / 音效 / 动效）。"""
     g1 = QGroupBox(tr("启动与后台运行（开机自启 / 托盘）"))
     g1.setToolTip(tr("开机自启、下载完成后自动清空输入框 等启动行为"))
-    # G74：6 个长复选框原来挤在一个 QHBoxLayout，1024/1366 下会撑出横向滚动、
-    # 右侧复选框被裁。改为 2 列网格（3 行），任何宽度都能完整显示。
+    # G74：长复选框 2 列网格防 1024/1366 横向裁切；B4：9 项收进同一网格两列排满，左对齐保自然宽度（点击热区不放大）。
     l1 = QGridLayout(g1)
-    l1.setContentsMargins(10, 10, 10, 10)
-    l1.setHorizontalSpacing(18)
+    l1.setContentsMargins(8, 8, 8, 8)
+    l1.setHorizontalSpacing(16)
     l1.setVerticalSpacing(8)
     owner.ck_autostart = QCheckBox(tr("开机自启（写入任务计划：登录时启动一次）"))
     # G70：启动时不再同步执行 `schtasks`（实测 ~0.26s）；首次进入设置页再回填真实状态
@@ -140,8 +139,9 @@ def _build_group_startup(owner: MainWindow, settings: Settings):
     _checks = (owner.ck_autostart, owner.ck_start_min, owner.ck_auto_clear,
                owner.ck_clipboard, owner.ck_finish_sound, owner.ck_animations)
     for _i, _ck in enumerate(_checks):
-        l1.addWidget(_ck, _i // 2, _i % 2)
-    l1.setColumnStretch(2, 1)
+        l1.addWidget(_ck, _i // 2, _i % 2, Qt.AlignmentFlag.AlignLeft)
+    l1.setColumnStretch(0, 1)
+    l1.setColumnStretch(1, 1)
     # G76：关窗行为（此前只有读侧：closeEvent 读 minimize_to_tray，但永远改不到）
     owner.ck_minimize_to_tray = QCheckBox(tr("关闭窗口时最小化到托盘（不退出）"))
     owner.ck_minimize_to_tray.setChecked(bool(getattr(settings, "minimize_to_tray", True)))
@@ -149,11 +149,11 @@ def _build_group_startup(owner: MainWindow, settings: Settings):
         tr("勾选：点 X 只收进托盘；取消勾选：点 X 直接退出。与「启动时最小化」只影响启动那一刻不同。"))
     owner.ck_minimize_to_tray.stateChanged.connect(
         owner.settings_panel.wiring.save_minimize_to_tray)
-    l1.addWidget(owner.ck_minimize_to_tray, 3, 0, 1, 2)
+    l1.addWidget(owner.ck_minimize_to_tray, 3, 0, Qt.AlignmentFlag.AlignLeft)
     # 批次③（对标"桌面集成"）：防休眠 + 完成后睡眠。**全部默认关**，
     # 由用户在设置页手动开启（用户已拍板的默认值口径）。
     from .settings_power import add_power_rows
-    _next_row = add_power_rows(owner, settings, l1, start_row=4)
+    _next_row = add_power_rows(owner, settings, l1, start_row=3)
     # G76：数据目录私密性 + 迁移入口（实现在 settings_actions，本文件已贴近 800 行上限）
     add_data_dir_section(owner, l1, _next_row)
     return g1

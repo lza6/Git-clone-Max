@@ -2906,6 +2906,23 @@ class MainWindow(QMainWindow):
         else:
             self._shutdown_local_api_async(httpd, th)
 
+    def _prompt_progress_filter(self):
+        """B5：折叠态（进度区工具行整行隐藏）下仍可达的进度过滤入口。
+
+        折叠态把「搜索/自动排序/暂停选中」行让位给结果表（Rev14 F1），过滤框
+        随之不可见；这里从「工具」菜单打开同一个 progress_filter 的输入框，
+        预填当前过滤词，留空确认即清除过滤。
+        """
+        pp = getattr(self, "progress_panel", None)
+        edit = getattr(pp, "progress_filter", None) if pp is not None else None
+        if edit is None:
+            return
+        kw, ok = QInputDialog.getText(
+            self, tr("过滤进度"), tr("按仓库名过滤进度表（留空 = 显示全部）："),
+            text=edit.text())
+        if ok:
+            edit.setText(kw)  # textChanged → 200ms 防抖 → 复用既有过滤逻辑
+
     def _open_failure_dialog(self):
         """打开「失败原因聚合」对话框（按错误类别聚合 + 可重试该类别）。"""
         try:
