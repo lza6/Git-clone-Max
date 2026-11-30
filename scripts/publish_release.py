@@ -332,14 +332,16 @@ def main() -> int:
             raise
         except Exception as e:
             # 判定"不存在"（404）：不重试走创建路径 —— 但 **draft Release 对
-            # /releases/tags/{tag} 不可见**（v9.26.0 首发实测）：发布中断后重跑
+            # /releases/tags/{tag} 不可见**（首发实测）：发布中断后重跑
             # 会误判不存在、重复建 Release（曾产生「草稿+已发布」两条同 tag）。
             # 先按 tag_name 列全部（get_releases 含草稿）找草稿，找不到才算不存在。
             if "404" in str(e) or "Not Found" in str(e) or "not found" in str(e):
-                for r in repo.get_releases():
-                    if r.tag_name == tag and r.draft:
-                        cur[0] = r
-                        return r
+                lister = getattr(repo, "get_releases", None)   # 测试桩可能没有
+                if lister is not None:
+                    for r in lister():
+                        if r.tag_name == tag and r.draft:
+                            cur[0] = r
+                            return r
                 raise ReleaseNotFound(tag) from e
             raise
 
