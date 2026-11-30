@@ -3,7 +3,7 @@
 > **类型**：设计规范（活文档）。回答「这个产品的每个交互应该长什么样、凭什么算达标」。
 > 不是时点审查，不是发布计划，不记录任务进度。
 >
-> **基线**：`main` @ `b9e3fab` · `gcm.__version__ = 9.25.0` · 初稿 2026-11-26，2026-11-30 随 Rev23 同步并升格入库（`docs/usability-guidelines.md`）。
+> **基线**：`main` @ `b9e3fab`（版本以 `gcm.__version__` 为准，本文不重复抄写）· 初稿 2026-11-26，2026-11-30 随 Rev23 同步并升格入库（`docs/usability-guidelines.md`）。
 > Rev21–Rev23 已全部合入并随当前版本发布；规模数字按 HEAD 实测（`scripts/dev_metrics.py`，
 > 2026-11-30：162 个 `gcm` 源文件 / 41,286 行；237 个测试文件 / 45,288 行）。
 >
@@ -412,6 +412,6 @@
 - **数字时点**：§0 规模数字来自 2026-11-30 HEAD `b9e3fab` 实测（`scripts/dev_metrics.py`：162 个 `gcm` 源文件 / 41,286 行；237 个测试文件 / 45,288 行；超 800 行模块 6 个、与登记集合一致）。行数漂移按 `scripts/doc_drift_check.py` 同口径复核。
 - **渲染差异**：视觉结论来自 offscreen 渲染；U-1 的 `▾` tofu 已在 Rev22 以纯文本 + InstantPopup 根治（不再渲染该字符），真机复核随发版截图审计执行。
 - **真机项**：触摸屏（44px 主操作 / 34px 行高）与多显示器 DPI 属既有 beads（`13k` / `cuz`），本文不重复覆盖。
-- **验证状态**：2026-11-30 Rev23（v9.25.0）已在 HEAD `b9e3fab` 实跑：ruff 0 / mypy 161 Success / DRIFT 0 / 定向 172 例 / 快集 0 失败（shipped 口径 2459，绿证 CI run 46346805490）/ 覆盖率 81% / 截图审计 40 张 exit 0 / Release 产物启动冒烟 4842ms；明细见 `docs/验证记录-2026-11-30-Rev23.md` 与 `evidence/rev23-b4b5.json`。上一轮 Rev22 补审计（`671938f`）：快集 2447 例 0 失败、截图 38 张，见 `docs/验证记录-2026-11-26-Rev22-补审计.md`。
+- **验证状态**：2026-11-30 Rev23 已在 HEAD `b9e3fab`（版本以 `gcm.__version__` 为准）实跑：ruff 0 / mypy 161 Success / DRIFT 0 / 定向 172 例 / 快集 0 失败（shipped 口径 2459，绿证 CI run 46346805490）/ 覆盖率 81% / 截图审计 40 张 exit 0 / Release 产物启动冒烟 4842ms；明细见 `docs/验证记录-2026-11-30-Rev23.md` 与 `evidence/rev23-b4b5.json`。上一轮 Rev22 补审计（`671938f`）：快集 2447 例 0 失败、截图 38 张，见 `docs/验证记录-2026-11-26-Rev22-补审计.md`。
 - **落点**：2026-11-30 起本文升格为 `docs/usability-guidelines.md`（权威活文档，已入 CLAUDE.md §0 权威表）；根级 `计划书/` 草稿副本随本轮移除。与 `docs/design-system.md` 的分工不变：本文管交互原则（R 编号），design-system 管视觉 token。
 - **维护触发**：改交互行为 → 同轮更新对应 R 条目「现状」；新增组件 → 同轮进 §4 表；新增用户词 → 先入 §5.1 表。

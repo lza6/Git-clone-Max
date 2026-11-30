@@ -77,6 +77,12 @@
   `python scripts/doc_drift_check.py`，必须 `DRIFT 0`（这是 DoD 的一部分）。
 - **计划文档**：含未闭环项的计划文档一律**不删**；要归档先按
   `.agent/skills/plan-doc-audit.md` 走（manifest + 逐条状态），"全部闭环"这句话不构成证据。
+- **文档入库先过两道守卫**（2026-11-30 教训：`docs/usability-guidelines.md` 升格入库后
+  CI 才红）——文档新鲜度（`test_g67_docs_freshness`：历史版本字面量要么消掉要么登记白名单）
+  与版本载体覆盖（`test_g84_bump_version`：含当前版本字面量的文件必须在 CARRIERS 或排除，
+  否则下次 bump 必漏改）。活文档**不抄写版本号**（版本单源 `gcm/__init__.py`）；
+  历史陈述里的版本用文字化表述。改 `docs/` 后本地先跑
+  `python -m unittest tests.test_g67_docs_freshness tests.test_g84_bump_version`。
 
 ## 8. 审计与守卫的自身可信度
 
