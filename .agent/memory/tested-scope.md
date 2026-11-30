@@ -456,3 +456,10 @@ EPIPE 还是 ECONNRESET 是 OS 内核时序决定的，同一平台都会变。�
 - 门禁：ruff 0 · mypy 162 文件 Success · DRIFT 0 · I18N OK · export_contract --check OK。
 - 真机：混合 DPI 双屏（跨屏 150%→100%、900x480 钳制裁 约690x414、首启清单完整），evidence/rev24-ui-smoke.json。
 - 坑：bump 会机械改写 README 沿革标注（v9.25.0 能力上线版本被改成新版本）——已还原并进 docs_freshness 白名单；白名单理由不得含当前版本字面量（撞 g84 载体覆盖守卫）。except 预算与 i18n 字数均按出现次数计——复用常量/既有字面量。
+
+- 2026-12-01 补记（v9.26.0 发布后 CI 教训）：①**任何被跟踪文件（含 scripts/、测试白名单理由、
+  HTML 报告、注释）不得出现当前版本号字面量**——g84 载体覆盖守卫按全文扫描，本次两犯
+  （docs_freshness 白名单理由、publish_release.py 注释）各红一次 CI；写法用「首发实测」
+  代替版本号。②publish_release 的草稿探测回退必须 getattr(repo,'get_releases') 守卫
+  （test_publish 桩无此方法）。③Immutable Releases：draft 资产下载 404、/releases/tags
+  不见草稿、update_release 需显式 name/message 且发布 PATCH 不带 tag_name。
