@@ -331,8 +331,15 @@ def main() -> int:
         except ReleaseNotFound:
             raise
         except Exception as e:
-            # 判定"不存在"（404）：不重试，走创建路径
+            # 判定"不存在"（404）：不重试走创建路径 —— 但 **draft Release 对
+            # /releases/tags/{tag} 不可见**（v9.26.0 首发实测）：发布中断后重跑
+            # 会误判不存在、重复建 Release（曾产生「草稿+已发布」两条同 tag）。
+            # 先按 tag_name 列全部（get_releases 含草稿）找草稿，找不到才算不存在。
             if "404" in str(e) or "Not Found" in str(e) or "not found" in str(e):
+                for r in repo.get_releases():
+                    if r.tag_name == tag and r.draft:
+                        cur[0] = r
+                        return r
                 raise ReleaseNotFound(tag) from e
             raise
 
@@ -375,8 +382,15 @@ def main() -> int:
         if rel is None or not bool(getattr(rel, "draft", False)):
             return True
         try:
+            # 该 PyGithub 版本 update_release 需要显式 name/message（不是 NotSet
+            # 缺省）；显式传与创建时相同的值，幂等安全
+            # 只 PATCH name/message/draft，**不要**带 tag_name —— draft 的
+            # tag 在创建时已确定，重指 tag 在不可变发布下行为异常（实测可能
+            # 生成新的 untagged 草稿并重复上传资产）。
             _call("发布 Release（draft→published）", started,
-                  lambda: rel.update_release(draft=False))
+                  lambda: rel.update_release(
+                      name=f"Git-clone-Max {tag}", message=_build_body(),
+                      draft=False))
             print("[OK] Release 已发布（Immutable Releases 生效）")
             return True
         except Exception as e:  # noqa: BLE001
@@ -484,6 +498,11 @@ def main() -> int:
             _upload_portable(rel, started)
         except Exception as e:
             print(f"[WARN] 便携包上传失败（不影响主产物）：{e}")
+
+    # 资产齐备 → 先发布（draft→published）。下载校验**必须在发布后**做：
+    # draft Release 的 browser_download_url 未公开（实测 404）。
+    if not _publish_draft_if_needed():
+        return 1
 
     # 服务端下载校验（timeout=120）；校验失败仅 [WARN]，不阻塞发布闭环
     # （sha256 一致性最终以人工「独立下载复验」为准，见 docs/RELEASE_CHECKLIST.md）

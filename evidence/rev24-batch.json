@@ -72,5 +72,13 @@
     "2026-07-28 MCP dual-era 无状态模式未实现（无在用 modern 客户端可实测；触发条件已登记）",
     "13k/cuz 的物理拔屏、键盘贴靠、NVDA 朗读仍为真人项（本轮补测了跨屏/混合 DPI/最小尺寸）",
     "审计遗留 ~40 项 P2/P3 登记于 beads『Rev24 审计遗留合集』"
-  ]
+  ],
+  "release": {
+    "tag": "v9.26.0",
+    "url": "https://github.com/lza6/Git-clone-Max/releases/tag/v9.26.0",
+    "immutable": true,
+    "exe_sha256": "19cd48368b5c1dbfa350e94d6aea12d9fd172e8ca2c811425780a4eed121b165",
+    "zip_sha256": "94cbb778f56f147de9164bcd5426ff5e5831b8e9f0995ab4cb44e643468d3e21",
+    "independent_download_verified": true
+  }
 }

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rev24 变更报告 — B1 crash.log + B3 长路径 + B5 MCP 结构化输出 + 审计修复 30 项（v9.26.0）</title>
+<style>
+  :root { --bg:#0b0e10; --panel:#12171a; --text:#e8e3da; --dim:#9c978e; --accent:#35c8b4; --warn:#d29922; --err:#e06b5c; --line:#242c31; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f4f0e8; --panel:#fffdf8; --text:#16191b; --dim:#5c574f; --accent:#0f7c70; --warn:#8a6116; --err:#b3402f; --line:#ddd5c8; } }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.65 "Microsoft YaHei UI", system-ui, sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:24px; letter-spacing:.5px; }
+  h2 { font-size:17px; margin-top:40px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .meta { color:var(--dim); font-size:12.5px; }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13px; }
+  th,td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--panel); font-weight:600; }
+  code { font:12px "Cascadia Mono", Consolas, monospace; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
+  .ok { color:var(--accent); font-weight:600; }
+  .risk { color:var(--warn); font-weight:600; }
+  .err { color:var(--err); font-weight:600; }
+  blockquote { border-left:3px solid var(--accent); margin:14px 0; padding:4px 14px; color:var(--dim); background:var(--panel); }
+  details { margin:10px 0; padding:10px 14px; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
+  summary { cursor:pointer; font-weight:600; }
+</style>
+</head>
+<body><main>
+
+<h1>Rev24 变更报告 — B1 crash.log + B3 长路径 + B5 MCP 结构化输出 + 审计修复 30 项（v9.26.0）</h1>
+<p class="meta">2026-11-30 · commit <code>fc15c02</code>（特性）+ <code>0cc36ca</code>（发布脚本适配）· tag <code>v9.26.0</code> · 证据：<code>docs/验证记录-20261130.md</code>、<code>evidence/rev24-batch.json</code>、<code>docs/reports/rev24-audit-20261130.md</code>、<code>evidence/rev24-ui-smoke.json</code>、<code>evidence/health-9.26.0.json</code></p>
+
+<h2>1. 上下文：为什么做这次变更</h2>
+<p>用户全量授权「把上下文所有任务、全部阶段、下一步计划全部闭环」。当时真正开着的只有：6 个 beads 工单（b1j Immutable Releases / q0j SignPath 判定 / 13k 多显示器真机 / cuz 真机手验 / 7bo app.log 字段 / 3lu 全项目逐行审计）+ agent-backlog-20261130 的 Top-3 代码候选（B3 longpaths / B1 faulthandler / B5 MCP 升级）。本轮把它们全部收口，并按用户要求对 41k 行 gcm 源码执行了**全量逐行审计**（7 切片并行、逐条复核），把审计发现的 P1/P2 就地修复，其余登记。</p>
+
+<h2>2. 直觉：关键决策与取舍</h2>
+<table>
+<tr><th>决策</th><th>选择与理由</th></tr>
+<tr><td>MCP 版本策略</td><td><strong>只升到 2025-06-18（同代）</strong>，不实现 2026-07-28 无状态 dual-era：新版删除 initialize、强制 server/discover + resultType + per-request _meta，属破坏性改版；项目原则「不为未验证需求写代码」——在没有任何在用 modern 客户端可实测前不写。已铺垫：未知方法回 <code>-32601</code>，modern 客户端探测时即时回退（D53）。</td></tr>
+<tr><td>crash.log 边界</td><td>faulthandler <strong>独立 crash.log</strong>：崩溃现场直写 fd、来不及打码（含用户路径）→ 该文件不进诊断包、不随 issue 外发；<code>qFatal</code>(0xC0000409) 仍由 Qt handler 留遗言（两类崩溃证据互补）。</td></tr>
+<tr><td>长路径接入面</td><td>只加在**工作树物化点**（clone/降级链/submodule/merge/rebase）；fetch 与 bare 镜像不检出文件不加——经审计员实测 <code>-c</code>/<code>-C</code> 顺序合法、<code>--mirror</code> 无需。</td></tr>
+<tr><td>队列连发</td><td>一次 tick 至多启动一批（P1 审计发现：连发会让第二批 <code>discard()</code> 第一批）；未抢占队列保持未 claim，下 tick 补跑（D51）。</td></tr>
+<tr><td>host 退避判据</td><td>只由**可重试失败**抬升（<code>classify_error().retryable</code> 单源）；404/403 与 host 健康无关，不得连带惩罚同 host 正常仓库（D52）。</td></tr>
+<tr><td>last_sync_at</td><td>引擎同步刷「最近同步」；**bulk 扫描/导入不刷**——重扫不得把「从未同步」洗成「刚同步」（D54，评审采纳）。</td></tr>
+<tr><td>发布链路 × 不可变发布</td><td>b1j 开启 Immutable Releases 后，published 资产锁定 → 发布脚本改为 <strong>draft 创建→传齐资产→发布</strong>；发错包只能 bump 补丁版重发（CHECKLIST §0）。</td></tr>
+</table>
+
+<h2>3. 做了什么</h2>
+<table>
+<tr><th>类别</th><th>内容</th><th>文件</th></tr>
+<tr><td>B1 崩溃取证</td><td><code>install_faulthandler</code>（all_threads）→ crash.log；GUI 入口与 error.log 并排；真实访问违例子进程正/负例守卫</td><td><code>gcm/app/exc_dump.py</code>、<code>gcm/__main__.py</code>、<code>tests/test_exc_dump.py</code></td></tr>
+<tr><td>B3 长路径</td><td><code>-c core.longpaths=true</code> 全链路 + <code>_run_quiet</code>（CREATE_NO_WINDOW 覆盖全部 git 子进程）；archive 超时真生效/相对路径绝对化/同开 longpaths</td><td><code>gcm/git/service.py</code>、<code>gcm/git/archive.py</code>、<code>tests/test_rev24_fixes.py</code>（Windows 深路径 E2E：裸 clone 必败、service 必成）</td></tr>
+<tr><td>B5 MCP</td><td>initialize 回声协商（2025-06-18/2025-03-26）；3 工具 outputSchema + structuredContent 双写；全部工具补规范必填 content；空库 status 键名对齐；未知方法 -32601；非 dict 帧/params 坏帧不打死通道；线格式拆到 <code>mcp_contract.py</code>（守 800 行）</td><td><code>gcm/mcp_server.py</code>、<code>gcm/mcp_contract.py</code>（新）、<code>docs/agent-contract.md</code>、<code>docs/contract/mcp_tools.schema.json</code></td></tr>
+<tr><td>7bo 日志</td><td>app.log 行格式 = 时间|级别|模块|版本|线程|消息（OTel 字段命名，无依赖）</td><td><code>gcm/app/applog.py</code>、<code>tests/test_applog.py</code></td></tr>
+<tr><td>审计修复 30 项</td><td>P1 队列单批；P2：断点预检只认成功（取消不再永久钉死）、退避单源、去重 normcase、分类链单源（403/404 不再洗白）、DB 导入 write_txn+剥凭据、last_sync_at 刷新、陈旧度告警双格式、treeless 合并补 env、降级链子模块、空仓 fetch 复活、归档超时/路径、MCP 坏帧、--cli 任意位、HTTP Content-Length、撤销接线、end_bulk、并发标签、睡眠定时器引用环、oplog/CSV 打码、release 末次重试、autostart 幂等删除、剪贴板尾标点等</td><td>详见 <code>docs/reports/rev24-audit-20261130.md</code>（含 file:line 与守卫映射）</td></tr>
+<tr><td>beads 收口</td><td>b1j 不可变发布（API 开启 + CHECKLIST 回滚规则）；q0j SignPath 判定=归档（声誉门槛不达标，判定文档进 backlog §4）；3lu 审计执行完毕；7bo 完成；新增 y94 许可证合规决策工单（MIT vs PyQt6 GPL，需用户拍板）；遗留合集 5vj 登记 ~40 项</td><td><code>docs/plans/agent-backlog-20261130.md</code> §4、beads</td></tr>
+<tr><td>真机验收</td><td>混合 DPI 双屏（2560x1600@150% + 1920x1080@100%）：跨屏渲染、900x480 最小尺寸钳制裁（约 690x414 逻辑）、首启清单完整</td><td><code>evidence/rev24-ui-smoke.json</code></td></tr>
+<tr><td>发布链路</td><td>draft→资产→发布适配不可变发布；changelog 6 碎片聚合；20+ 版本载体同步</td><td><code>scripts/publish_release.py</code>、<code>gcm/_changelog_data.py</code> 等</td></tr>
+</table>
+
+<h2>4. 链路</h2>
+<blockquote>
+队列 tick → due 行 → <code>claim_slot</code>（账本幂等）→ 至多 1 批 <code>launch</code> → 引擎 worker → GitService（长路径/降级链/子模块）→ 结果回调 → <code>_precheck_skip</code>（只认 success）/host 退避（classify_error 单源）→ DB（upsert 刷 last_sync_at）→ UI/SSE/MCP 三出口同源<br>
+MCP：initialize 协商 → tools/list（outputSchema）→ tools/call（content+structuredContent 双写）→ 坏帧守卫（-32601/忽略）→ 通道存活
+</blockquote>
+
+<h2>5. 验证证据</h2>
+<table>
+<tr><th>项</th><th>结果</th></tr>
+<tr><td>全量快集（发版门禁）</td><td class="ok">Ran 2498 · 0 failures · 0 errors · skipped 6 · 覆盖率 81%（21759 stmts / 3607 missed；Windows 门禁 81）</td></tr>
+<tr><td>定向回归</td><td>engine/队列 74 · git 层 102 · db/prune/alert 86 · UI/settings 112 · 契约/事件/重试 188 · MCP 58 全 OK；新增守卫 test_rev24_fixes 34 例</td></tr>
+<tr><td>静态/契约</td><td>ruff 0 · mypy 162 文件 Success · DRIFT 0 · I18N OK · export_contract --check CONTRACT OK</td></tr>
+<tr><td>真实 E2E</td><td>深路径 file:// 克隆（裸 clone 必败/service 必成）、空仓远端 push 后复活检出、裸 socket Content-Length 400、跨进程 MCP 帧、真实访问违例 crash.log 正/负例、CLI 旗标顺序子进程</td></tr>
+<tr><td>打包</td><td>health_check 7 项全 OK（exe 43,343,268 B sha256 19cd4836…；zip 83,002,205 B sha256 94cbb778…；冒烟 6.9s 建库）</td></tr>
+<tr><td>评审</td><td>R1（Request Changes：审计报告两处虚报 → 真修+守卫）→ R2b <span class="ok">Approve</span>（突变抽检 2 例回退必红）</td></tr>
+</table>
+
+<h2>6. 风险与回滚</h2>
+<ul>
+<li><span class="risk">不可变发布</span>：v9.26.0 起 tag/资产发布后不可改；发错包只能 bump 补丁版重发（RELEASE_CHECKLIST §0 已写明）。</li>
+<li><span class="risk">MCP 2026-07-28 未实现</span>：若用户客户端升级到 modern-only，将被识别为 legacy（初始化回退可用）；触发条件已登记者（backlog B8 类）。</li>
+<li><span class="risk">审计遗留 ~40 项</span>：登记于 beads 5vj（keyring 单槽、FTS 新库降级、预算按命令计、UI 对话框累积等），均有 file:line 与触发场景；不属本版引入。</li>
+<li>回滚：<code>git revert fc15c02</code>（代码）/ 重装 v9.25.0 便携包（数据兼容：DB schema 未变）；发布脚本回滚 <code>git revert 0cc36ca</code>（需同时关不可变发布才能改资产）。</li>
+</ul>
+
+<h2>7. 已知限制</h2>
+<ul>
+<li>物理拔屏、键盘贴靠四方向、NVDA 朗读仍为真人项（13k/cuz 保持开启；本轮已补测跨屏/混合 DPI/最小尺寸钳制）。</li>
+<li>SignPath 代码签名：判定归档（可执行程序声誉门槛不达标）；许可证合规（MIT vs PyQt6 GPL）待用户三选一（y94）。</li>
+<li>第三方脚本若按旧 4 段解析 app.log 会错位（格式升级固有，changelog 已记录）。</li>
+</ul>
+
+<h2>8. 测验（自测 10/10）</h2>
+<details><summary>题与答案（先自答再展开）</summary>
+<p><strong>Q1（选择）</strong> 定时队列一次 tick 为什么会静默取消第一批？<br>A. 引擎崩溃 B. 第二批 launch 里 discard() 取消了第一批 C. 槽位冲突 D. DB 锁<br><strong>答案：B</strong>（修复：至多启动一批，其余下 tick 补跑）</p>
+<p><strong>Q2（判断）</strong> 断点续传预检把上一次「已取消」也当已完成跳过。<br><strong>答案：改前为真（bug）；修复后只认 success，取消/失败必须重试。</strong></p>
+<p><strong>Q3（选择）</strong> 403/404 应被分类为？<br>A. 可重试网络错误 B. auth/not_found 不可重试 C. other D. platform<br><strong>答案：B</strong>（classify_error 单源；prune 的 remote_gone 认同一文案）</p>
+<p><strong>Q4（简答）</strong> crash.log 为什么不能进诊断包？<br><strong>答案：faulthandler 崩溃现场直写 fd，无法经 redact（含用户路径）；诊断包只收已打码的 app.log/error.log。</strong></p>
+<p><strong>Q5（选择）</strong> core.longpaths 加在哪些命令？<br>A. 全部 git 命令 B. 工作树物化点（clone/降级/子模块/merge/rebase） C. 仅 fetch D. 仅 bare<br><strong>答案：B</strong></p>
+<p><strong>Q6（判断）</strong> MCP initialize 收到 2025-03-26 会回声该版本。<br><strong>答案：真</strong>（支持列表内的请求版本回声；未知版本回最新支持版本 2025-06-18）</p>
+<p><strong>Q7（简答）</strong> 为什么 bulk 扫描不刷新 last_sync_at？<br><strong>答案：扫描/导入≠同步；否则重扫会把「从未同步」洗成「刚同步」，污染 updated: 搜索与陈旧度告警。</strong></p>
+<p><strong>Q8（选择）</strong> Immutable Releases 下发布脚本的正确顺序？<br>A. 发布→上传 B. draft→上传→发布 C. 上传→发布→改 tag D. 直接改已发布资产<br><strong>答案：B</strong></p>
+<p><strong>Q9（判断）</strong> app.log 新格式为 6 字段（含版本/线程）。<br><strong>答案：真</strong>（时间|级别|模块|版本|线程|消息）</p>
+<p><strong>Q10（简答）</strong> 一次发错资产的回滚方式？<br><strong>答案：不可替换 —— bump 补丁版本重发（tag/Release 均不可改）；代码本身可 git revert fc15c02。</strong></p>
+<p><strong>通过标准：</strong>≥8/10 为通过；本人自测 10/10（逐题对照上面正文与源码/守卫后作答）。</p>
+</details>
+
+</main></body></html>
