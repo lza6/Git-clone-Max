@@ -9,10 +9,12 @@ owner: Builder
 
 | 项 | 耗时 | 备注 |
 |----|------|------|
-| 快集全量（1122 用例） | ~13 min | Windows 本机，含 coverage |
-| 慢集（真实 git E2E） | ~6 min | CI 独立 `slow` job |
+| 快集全量（2458 用例，2026-11-30 实测） | ~10 min | Windows 本机含 coverage；CI 同 job 9m43s |
+| 慢集（全量 discover，2026-11-30 实测） | ~15 min | 本机；CI 独立 `slow` job 更快 |
 | 质量闸（ruff+mypy） | ~30 s | 每次改 gcm/ 必跑 |
-| PyInstaller 构建 | ~10 min | 发版前 |
+| PyInstaller 构建（增量缓存） | ~1 min（57 s 实测） | 首次全量仍有 ~10 min |
+| 截图审计（40 张） | ~1.5 min | 离屏 |
+| health_check（含 exe 启动冒烟） | ~6 s（smoke 2305ms） | 发布前必跑 |
 
 ## 性能相关（历史）
 
@@ -45,3 +47,10 @@ owner: Builder
 - 整窗 `setStyleSheet` **42.6–49.7ms**（已低于 80ms 目标）→ 「主题切换优化」CUT。
 - 首帧后位移 `first_frame_moves=31`（CLS 等价，目标 0）—— **未达成**，来源 show 后 150ms 去抖重算。
 - 500 行 `add` 32.22ms / `update` 2.02ms / `progress_widgets=0`。
+
+## Rev23（2026-11-30）基准
+
+| 基准 | 结果 | 备注 |
+|---|---|---|
+| `bench_resize`（8 尺寸 × 3 字号） | over_budget 0 · first_frame_moves 0 · late_moves 0 · reflow 7–11ms | B4 布局改动后无回归；`evidence/v9250-bench-resize.json` |
+| `bench_scale`（500/1000/3000 仓） | 3000 仓 list_repos 14.88ms · page50 0.69ms · LIKE 5.08ms · set_rows 6.57ms；prune@100k 238.4ms | 一次性灌库 6.6s 属建库成本；`evidence/rev23-b4b5.json` |

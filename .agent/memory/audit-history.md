@@ -1,6 +1,6 @@
 ---
 topic: audit-history
-updated: 2026-11-03
+updated: 2026-11-30
 owner: Auditor
 ---
 # 审计历史（audit-history）
@@ -14,6 +14,8 @@ owner: Auditor
 | 2026-10-18 | 独立审查（v9.5.0）+ 复验轮（G69-21） | 2 阻塞（凭据随 origin 泄漏给镜像、测速按钮 TypeError）+ 8 Required 全部修复；复验再提 3 HIGH 并修复；顺带修退出 0xC0000409 与 CLI 事件循环误报 | `evidence/N11-review-fixes.json`、`docs/验证记录-2026-10-17.md` §14、`reports/change-report-2026-10-18-security-review.html` |
 | 2026-10-17/18 | 计划文档二次审计 + 独立盲点扫描（G69-20） | 计划台账：12 已闭环 / 2 未闭环 / 1 不适用，`计划书/` 归档后删除；盲点扫描 15 项「写了但用户够不到」，修 8 项、登记 7 项 | `docs/archive/plans/20261017/archive-manifest.md`、`reports/change-report-2026-10-17-plan-audit.html`、`docs/验证记录-2026-10-17.md` §12 |
 | 2026-10-24 晚 | **G79b 终局审计**（独立复验 G79 + 全量验收项真跑）：全量验证矩阵 19 项、3 个只读子代理（计划文档闭环 / G79 全轮 diff 审查 / 伪闭环与文档漂移扫描） | G79 第一批确实闭环，但**证据纪律有两处折扣**（慢集绿灯无持久化留档；`CLAUDE.md` §6 的 GC 过期结论未连带清理）；额外抓出 3 处真实缺陷：紧凑布局孤儿「编辑」按钮且被拉成 652px 通栏（含守卫只断言 1 条）、`test_check_latest_no_exe_asset` 同版本分支语义退化、`CLAUDE.md` GC 处置与代码矛盾 → 全部修复并变异实验红→绿；T-44/P2-9/v9.13 降级为「已过时（前提不成立）」 | `docs/验证记录-2026-10-24-G79b终局审计.md`、`evidence/G79b-final-audit.json`、`reports/change-report-2026-10-24-g79b.html`、`workflow_status.md` §30 |
+| 2026-11-14 ~ 11-26 | Rev14–Rev22 各轮（引用环/无障碍/四轨验收/调度账本/崩溃归因等） | 各轮结论与证据登记于逐轮 `docs/验证记录-*.md`，不在此表复述（避免双重事实源） | `docs/验证记录-2026-11-*.md` 系列 |
+| 2026-11-30 | **Rev23 终局审计轮**：UIUX 计划 B4/B5 落地 + v9.25.0 发布 + 技能与记忆复核 + 外部实践 backlog（explorer 子代理）+ 发布证据链复审（reviewer 子代理） | B4/B5 闭环（独立审查 Approve，3 建议收口）；发布链证据全部交叉一致（CI 双 run success / Release 服务端与独立下载 sha 双验 / 下载 exe 真实启动）；无 P0/P1 | `docs/验证记录-2026-11-30-Rev23.md`、`evidence/rev23-b4b5.json`、`reports/change-report-20261130.html` |
 
 ## 审计方法沉淀
 

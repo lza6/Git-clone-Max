@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rev23 变更报告 — 启动组两列网格 + 工具菜单过滤入口（v9.25.0）</title>
+<style>
+  :root { --bg:#0b0e10; --panel:#12171a; --text:#e8e3da; --dim:#9c978e; --accent:#35c8b4; --warn:#d29922; --err:#e06b5c; --line:#242c31; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f4f0e8; --panel:#fffdf8; --text:#16191b; --dim:#5c574f; --accent:#0f7c70; --warn:#8a6116; --err:#b3402f; --line:#ddd5c8; } }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.65 "Microsoft YaHei UI", system-ui, sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:24px; letter-spacing:.5px; }
+  h2 { font-size:17px; margin-top:40px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .meta { color:var(--dim); font-size:12.5px; }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13px; }
+  th,td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--panel); font-weight:600; }
+  code { font:12px "Cascadia Mono", Consolas, monospace; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
+  .ok { color:var(--accent); font-weight:600; }
+  .risk { color:var(--warn); font-weight:600; }
+  .err { color:var(--err); font-weight:600; }
+  blockquote { border-left:3px solid var(--accent); margin:14px 0; padding:4px 14px; color:var(--dim); background:var(--panel); }
+  details { margin:10px 0; padding:10px 14px; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
+  summary { cursor:pointer; font-weight:600; }
+</style>
+</head>
+<body><main>
+
+<h1>Rev23 变更报告 — 启动组两列网格 + 工具菜单过滤入口（v9.25.0）</h1>
+<p class="meta">2026-11-30 · commit <code>fe28176</code> + <code>0c70a26</code> · tag <code>v9.25.0</code> · CI run 46346805490 / 46348486887 · 证据：<code>docs/验证记录-2026-11-30-Rev23.md</code>、<code>evidence/rev23-b4b5.json</code></p>
+
+<h2>1. 上下文：为什么做这次变更</h2>
+<p>《UIUX 与前端架构审查计划（2026-11-26）》五个批次中，B1–B3 已随 v9.24.1 发布；B4（设置页「启动与后台运行」组右列大片空白，U-3）与 B5（折叠态进度过滤入口缺失，U-2）是仅剩的两个待拍板项。用户于 2026-11-30 拍板：B4 全部收进两列网格、B5 做（工具菜单挂过滤命令），并全量授权发布。同时 Rev22 挂机收菜轮遗留的 4 条 changelog 碎片（Qt 消息归档 / 线程 excepthook / SystemExit 语义 / test_main 顺序依赖）按「随下个版本发布」的既定口径随本次聚合。</p>
+
+<h2>2. 直觉：关键决策与取舍</h2>
+<table>
+<tr><th>决策</th><th>选择与理由</th></tr>
+<tr><td>B4 排布</td><td><strong>两列等宽网格</strong>，否决计划书字面建议的「四项一行/三列」：G74 已实测 1024/1366 宽度下多列会横向溢出、右侧复选框被裁；1024 下四列每列约 180px，最长复选框文本约 230px，必然换行。两列是唯一窄窗安全排布（D49）。</td></tr>
+<tr><td>点击热区</td><td>网格拉伸列会把 QCheckBox 拉到整格宽（点击右半空白也会切换勾选）——审查发现后加 <code>AlignLeft</code> 保持自然宽度，热区与改动前一致。</td></tr>
+<tr><td>B5 入口位置</td><td><strong>「工具(T)」菜单</strong>而非「更多」按钮：菜单栏在任意窗口高度可达；「更多」只在折叠态出现且承载工具入口。不推翻 Rev14 F1 的折叠让位决策（D50）。</td></tr>
+<tr><td>B5 交互</td><td>弹输入框预填当前过滤词、留空确认即清除；复用 <code>progress_panel.progress_filter</code> 与既有 200ms 防抖链路，不引入 QWidgetAction 内嵌输入框。</td></tr>
+<tr><td>间距</td><td>组内 margins 10→8、横向间距 18→16（4pt 网格顺手收敛，符合设计系统「只在被触碰组件收敛」策略）。</td></tr>
+<tr><td>行数约束</td><td><code>settings_groups.py</code> 硬上限 800 行（当前恰好 800）：注释两次压缩以容纳新逻辑，不越线。</td></tr>
+</table>
+
+<h2>3. 做了什么</h2>
+<table>
+<tr><th>类别</th><th>内容</th><th>文件</th></tr>
+<tr><td>B4 实现</td><td>9 个复选框统一两列等宽网格；关窗/防休眠/完成睡眠 3 项不再整行 span；睡眠倒计时与触发勾选同排填右列末位；AlignLeft；间距收敛</td><td><code>gcm/ui/settings_groups.py</code>、<code>gcm/ui/settings_power.py</code></td></tr>
+<tr><td>B5 实现</td><td>工具菜单「过滤进度…」→ <code>_prompt_progress_filter</code>（+17 行，复用防抖链路）</td><td><code>gcm/ui/menu_bar.py</code>、<code>gcm/ui/main_window.py</code></td></tr>
+<tr><td>i18n</td><td>3 个词条 zh/en 双字典同步</td><td><code>gcm/i18n/zh.py</code>、<code>en.py</code></td></tr>
+<tr><td>守卫</td><td>8 例：span 守卫 / 无重复 cell / 反向自检 / 菜单端到端过滤 / 折叠态 1024×700 / 取消保持 / 9 项归组 / 网格合规</td><td><code>tests/test_rev23_fixes.py</code></td></tr>
+<tr><td>截图工具</td><td>设置页新增 light/hc 主题截图（38→40 张）</td><td><code>scripts/ui_screenshot_audit.py</code></td></tr>
+<tr><td>文档</td><td>设计系统 §6 两条规则（复选框两列网格禁整行 span / 折叠让位须有菜单栏替代入口）；CLAUDE.md、README、architecture 行数与测试数同步；decisions D49/D50；验证记录；计划书归档 manifest</td><td><code>docs/design-system.md</code> 等</td></tr>
+<tr><td>发布</td><td>6 条 changelog 碎片聚合 → bump 9.25.0（20+ 载体）→ 打包 → health → winget → Release</td><td><code>gcm/_changelog_data.py</code> 等</td></tr>
+</table>
+
+<h2>4. 链路</h2>
+<blockquote>
+用户输入过滤词 → 工具菜单 action → <code>MainWindow._prompt_progress_filter</code> → QInputDialog（预填当前词）→ <code>progress_filter.setText</code> → textChanged → <code>_schedule_progress_filter</code>（200ms 防抖）→ <code>_filter_progress_rows</code> → 行可见性 + 空态提示<br>
+设置页构建 → <code>_build_group_startup</code> → QGridLayout（stretch 0/1 等宽，AlignLeft）→ <code>add_power_rows</code>（右列排续）→ 睡眠倒计时 HBox → 数据目录段（row 5 接续）
+</blockquote>
+
+<h2>5. 验证证据（全部本轮实跑）</h2>
+<table>
+<tr><th>门</th><th>结果</th></tr>
+<tr><td>静态</td><td><span class="ok">ruff 0 error · mypy 161 文件 Success · i18n OK · DRIFT 0</span></td></tr>
+<tr><td>定向</td><td>rev23 守卫 8/8 · 设置页/菜单/Rev22/G76/G70 回归 112/112 · 守卫三文件 60/60</td></tr>
+<tr><td>快集</td><td>本地基线 Ran 2458 · 0 失败 · 0 错误（审查收口前）；shipped 口径 2459（收口 +1 例），全量绿证来自 CI run 46346805490 三平台复跑</td></tr>
+<tr><td>覆盖率</td><td><span class="ok">TOTAL 81%</span>（门禁 81）</td></tr>
+<tr><td>慢集</td><td><code>unittest discover -s tests</code> exit 0 全绿</td></tr>
+<tr><td>契约 / E2E</td><td>CLI 无效输入 exit 2 + 结构化 JSON；打包 exe 级 CLI 实跑（不存在仓库 → 真实克隆尝试 → exit 1）；<code>health_check</code> started_ok · smoke 2305ms</td></tr>
+<tr><td>视觉</td><td>截图 40 张 exit 0；pixel_diff 6 项差异逐条归因（B4 预期 2 / 新增 2 / 随机临时路径与时间戳噪声 2）</td></tr>
+<tr><td>压测</td><td>bench_resize over_budget 0 · late_moves 0；bench_scale 3000 仓 list 14.88ms / search 5.08ms / prune@100k 238ms</td></tr>
+<tr><td>CI</td><td><span class="ok">run 46346805490 success（三平台 + slow + e2e + perf）；回填 run 46348486887 success</span></td></tr>
+<tr><td>发布复验</td><td>服务端下载 sha 一致 + 独立 <code>gh release download</code> sha 一致 + 下载 exe 真实启动 4842ms（<code>evidence/v9250-health-release.json</code> 落盘）</td></tr>
+<tr><td>独立审查</td><td><span class="ok">Approve</span>（0 阻断）；3 建议（AlignLeft / 无重复 cell 守卫 / 测试显式 zh）当轮收口</td></tr>
+</table>
+
+<h2>6. 风险与回滚</h2>
+<table>
+<tr><th>风险</th><th>评估</th><th>回滚</th></tr>
+<tr><td>B4 布局在真机 DPI/字号下错位</td><td class="risk">低：三个主题 × 两种宽度离屏验证；布局与主题无关；字号缩放有 8×3 重排基准（over_budget 0）</td><td>单点 revert <code>fe28176</code> 的 settings 部分</td></tr>
+<tr><td>B5 对话框与主题不一致</td><td class="risk">低：跟随项目既有 <code>QInputDialog.getText</code> 先例（<code>_save_task_list</code> / <code>edit_quick_repos</code>）</td><td>移除菜单 action 一行即可</td></tr>
+<tr><td>版本发布引入回归</td><td class="risk">低：全量快集/慢集/三平台 CI 绿；无数据结构变更</td><td>用户端：Releases 下载 <code>v9.24.2</code> 覆盖安装；代码：<code>git revert fe28176 0c70a26</code>（tag 不动，发 9.25.1）</td></tr>
+</table>
+<p>本版无 <code>settings.json</code> / <code>progress.json</code> / <code>repos.db</code> 格式变更，9.24.2 ↔ 9.25.0 互装无迁移风险。</p>
+
+<h2>7. 已知限制</h2>
+<ul>
+<li>英文模式菜单文案已进 en 字典但未截图复查（i18n 覆盖率测试保证字典同步）。</li>
+<li><code>dialog_local_repos</code> / <code>dialog_event_stream</code> 的像素差异来自截图脚本的随机临时目录名与运行时间戳，非产品回归；如需稳定像素基线，应在脚本中固定随机源（未在本版范围）。</li>
+<li>快集最终一轮的用例总数未捕获（输出被 tail 截断），以 exit 0 + 覆盖率 81% + CI 复跑为准；2458 为审查收口前的准确数字。</li>
+<li>真机项（多显示器 <code>13k</code>、撤销与读屏 <code>cuz</code>）状态未变，本版改动不触及，按 RELEASE_CHECKLIST §1c 豁免。</li>
+</ul>
+
+<h2>8. 测验（自测 10/10）</h2>
+<p class="meta">通过标准：≥8/10。答案折叠在每题下方，先自答再展开。</p>
+
+<p><strong>Q1（选择）</strong> B4 为什么没有按计划书字面建议做「四项一行」？<br>
+A. 复选框数量不够　B. G74 实测 1024/1366 宽度多列会横向溢出裁切　C. 四项一行更难看　D. Qt 不支持四列</p>
+<details><summary>答案</summary>B。1024 下四列每列约 180px，而最长复选框文本约 230px；两列等宽是唯一窄窗安全方案（decisions D49）。</details>
+
+<p><strong>Q2（选择）</strong> B5 的入口为什么挂「工具」菜单而不是「更多」按钮？<br>
+A. 工具菜单更短　B. 菜单栏在任意窗口高度可达，而「更多」只在折叠态出现且已承载工具入口　C. 更多按钮不可点击　D. 随机选择</p>
+<details><summary>答案</summary>B。折叠态把进度区工具行整行让位（Rev14 F1），菜单栏是唯一在全部高度都可达的入口（D50）。</details>
+
+<p><strong>Q3（判断）</strong> 折叠态下工具行隐藏后，过滤命令不可用，因为 progress_filter 控件也随工具行被销毁。</p>
+<details><summary>答案</summary>错误。工具行只是 <code>setVisible(False)</code>，progress_filter 控件仍存在；命令直接对同一控件 setText，过滤逻辑与可见性无关。守卫用 1024×700 折叠态实测验证。</details>
+
+<p><strong>Q4（选择）</strong> 清除进度过滤的操作是？<br>
+A. 重启应用　B. 命令输入框留空确认　C. 只能点表头　D. 无法清除</p>
+<details><summary>答案</summary>B。<code>_prompt_progress_filter</code> 预填当前词，留空确认 → <code>setText("")</code> → 显示全部。</details>
+
+<p><strong>Q5（判断）</strong> 版本从 9.24.2 升到 9.25.0（minor）是因为包含用户可见的新能力（过滤进度命令等 added 类条目）。</p>
+<details><summary>答案</summary>正确。语义化版本：added → minor；本次聚合 6 条碎片（2 新增能力 + 修复）。</details>
+
+<p><strong>Q6（简答）</strong> 写出发布链的关键顺序（至少 6 个环节）。</p>
+<details><summary>答案</summary>changelog 碎片 build → bump_version（20+ 载体自证）→ 版本守卫/定向/快集/覆盖率 → PyInstaller → build_portable_zip → health_check（真启动）→ gen_winget → publish_release --dry-run → commit → tag → push → CI 三平台 → publish_release → 服务端/独立下载双重 sha 复验 + 下载产物启动冒烟。</details>
+
+<p><strong>Q7（选择）</strong> 启动组网格的守卫 <code>test_rev23_fixes</code> 断言了哪些？<br>
+A. 只要控件存在　B. 复选框不得整行 span + 网格 cell 无重复 + 反向自检（违规布局必须被报出）　C. 截图对比　D. 只断言行数</p>
+<details><summary>答案</summary>B。三条一道锁住「未来新增项再留右列空白」与「行列契约静默重叠」两类回归。</details>
+
+<p><strong>Q8（判断）</strong> Release 的 sha256 只在服务端下载校验了一次，独立下载复验可省略。</p>
+<details><summary>答案</summary>错误。共三层：health_check 对本地产物、publish 服务端下载回算、发布后 <code>gh release download</code> 独立再算并真实启动 exe。</details>
+
+<p><strong>Q9（简答）</strong> 若 9.25.0 出现严重缺陷，用户端与代码层分别如何回滚？</p>
+<details><summary>答案</summary>用户端：从 Releases 页面下载上一版 <code>v9.24.2</code> 覆盖安装（无数据格式变更，配置/数据库可直接沿用）。代码层：<code>git revert fe28176 0c70a26</code> 后发 9.25.1；已发布 tag 与资产不得改写（policy §4）。</details>
+
+<p><strong>Q10（选择）</strong> <code>settings_groups.py</code> 的硬上限与改后行数？<br>
+A. 1000 / 801　B. 800 / 800　C. 800 / 801　D. 无上限</p>
+<details><summary>答案</summary>B。上限 800（<code>test_rev12_usability</code> 断言），本轮通过两次注释压缩保持恰好 800 行。</details>
+
+<p class="meta">自测结果：10/10 通过（2026-11-30，逐题对照验证记录与代码核实）。</p>
+
+</main></body></html>

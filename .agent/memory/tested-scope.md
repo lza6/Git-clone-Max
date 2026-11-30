@@ -1,10 +1,29 @@
 ---
 topic: tested-scope
-updated: 2026-11-24
+updated: 2026-11-30
 owner: Verifier
 ---
 # 已测试范围（tested-scope）
-## 0. 最新一次真实运行（2026-11-26 · Rev22 终极审计轮，基线 v9.24.0）
+## 0. 最新一次真实运行（2026-11-30 · Rev23，基线 v9.25.0 发布轮）
+
+| 项 | 命令 | 结果（实测） |
+|---|---|---|
+| 质量闸 | `ruff check gcm` / `mypy gcm` | All checks passed / Success（161 源文件） |
+| 文档漂移 / i18n | `doc_drift_check.py` / `i18n_coverage.py` | `DRIFT 0` / `I18N OK` |
+| 定向回归 | rev23 守卫(8) + 设置页/菜单/Rev22/G76/G70 系(112) + 守卫三文件(60) | 全绿 |
+| 快集 | `ci_run_fast.py` | **Ran 2458 · 0 失败 · 0 错误 · 6 skipped**（收口前口径；审查收口 +1 测试后，最终轮以 coverage 口径 exit 0 为准） |
+| 覆盖率 | `coverage report --include="gcm/*"` | **TOTAL 81%**（门禁 Win 81，达线） |
+| 慢集 | `unittest discover -s tests` | exit 0 全绿 |
+| 契约 | CLI 无效输入 / 版本守卫 / winget | exit 2 + 结构化 JSON；版本守卫 11+9 例 OK；`--check` 与产物 sha 一致 |
+| 产物 | `health_check.py --json evidence/v9250-health.json` | `started_ok=true` · smoke 2305ms · 9.25.0 sha 一致 |
+| 视觉 | 截图审计 + `pixel_diff` | 40 张 exit 0；6 项差异逐条归因（B4 预期 2 / 新增 2 / 随机数据噪声 2） |
+| 基准 | `bench_resize` / `bench_scale` | over_budget 0 · late_moves 0；3000 仓 list 14.88ms / prune@10万 238ms |
+| CI | run 46346805490 / 46348486887 | 均 success（三平台 + slow + e2e + perf） |
+| Release | publish + 独立下载复验 | 服务端与本地 sha 双重一致；下载 exe 真实启动 4809ms |
+
+> 详细证据:`docs/验证记录-2026-11-30-Rev23.md` · `evidence/rev23-b4b5.json` · `evidence/v9250-health.json`。
+
+## 历史：Rev22 终极审计轮（2026-11-26，基线 v9.24.0）
 
 | 项 | 命令 | 结果（实测） |
 |---|---|---|

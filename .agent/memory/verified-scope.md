@@ -1,11 +1,18 @@
 ---
 topic: verified-scope
-updated: 2026-11-24
+updated: 2026-11-30
 owner: Verifier
 ---
 # 已验证范围（verified-scope）
 
-## 最新（2026-11-01，v9.12.0 / Rev7 C1 批与终局收口）
+## 最新（2026-11-30，Rev23 / v9.25.0 发布轮）
+
+本轮全部验证结论与命令见 `docs/验证记录-2026-11-30-Rev23.md`（单一事实源，不在本文件复制全表）；
+机器可读证据：`evidence/rev23-b4b5.json`、`evidence/v9250-health.json`、`evidence/v9250-bench-resize.json`。
+结论摘要：B4/B5 守卫 8/8 · 快集 2458 例 0 失败 · 覆盖率 81% · 慢集 exit 0 · 三平台 CI success ·
+Release 服务端与独立下载 sha 双重一致 · 下载 exe 真实启动 4809ms · 独立审查 Approve。
+
+## 2026-11-01（v9.12.0 / Rev7 C1 批与终局收口）
 
 | 项 | 命令/方式 | 结果 |
 |----|----------|------|

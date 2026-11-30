@@ -1,0 +1,9 @@
+{
+  "artifact": "Git-clone-Max.exe (GitHub Release v9.25.0 asset, re-downloaded via gh release download)",
+  "release_url": "https://github.com/lza6/Git-clone-Max/releases/tag/v9.25.0",
+  "exe_sha256": "5ddf8275f0888a61601dc1027946bc44afc8d2257ea093277865fffdc9067097",
+  "started_ok": true,
+  "smoke_ms": 4842,
+  "process_alive_at_probe": true,
+  "checked_at": "2026-11-30T12:12:50+08:00"
+}
