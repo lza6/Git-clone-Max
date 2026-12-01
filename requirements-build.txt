@@ -2,9 +2,9 @@
 # G45-5：锁定精确版本，保证 pip install -r 可复现构建（2026-09-19 实测 venv 版本）
 PyGithub==2.10.0
 pyinstaller==6.22.3
-ruff==0.17.3
+ruff==0.17.6
 mypy==2.4.1
 # G84-14：死代码/未接线扫描（CI 门禁，阈值 ≥80；本机实测 2.14 在 ≥80 下 0 发现）
-vulture==2.14
+vulture==2.16
 coverage==7.16.2
-pyinstrument==5.0.3
+pyinstrument==5.1.4
