@@ -508,6 +508,12 @@ class MainWindow(QMainWindow):
         try:
             if getattr(self.settings, "theme", "deep") != "auto":
                 return
+            # 激活事件可能每秒数次（alt-tab）：1s 内不重复探系统主题/注册表。
+            import time as _time
+            _now = _time.monotonic()
+            if _now - getattr(self, "_last_theme_probe", 0.0) < 1.0:
+                return
+            self._last_theme_probe = _now
             from ..ui import theme as _th
             # 单点解析：系统高对比 → hc；否则深浅色 → light/deep（与启动路径同源）。
             # target == ""（非 Windows 且 colorScheme 未知）：保持当前主题不重刷；
@@ -820,7 +826,21 @@ class MainWindow(QMainWindow):
         from .layout import tools_fold_height
         if getattr(self, "download_actions", None) is not None:
             _scale = getattr(self.settings, "font_scale", 1.0)
-            _fold = int(self.height()) < tools_fold_height(_scale)
+            # Rev25 人因复测：快捷填充行（42px）在非折叠态会挤掉结果表，
+            # 而高度 768 折叠时反而能看到 9 行——"窗口越高结果越少"的倒挂。
+            # 折叠阈值必须把「快捷填充行 + 展开态顶部实际需求」计入：
+            # 实测 1440 宽下 950 高展开才有 7 行结果（900 高只有 5 行），
+            # 故额外留 120px 余量；折叠后该行随 `_tools_folded` 一起让位。
+            _qh = 0
+            _qhost = getattr(self, "_quick_row_host", None)
+            if _qhost is not None:
+                _qh = max(0, int(_qhost.sizeHint().height()))
+            # Rev25 人因复测（含复审）：120px 余量必须**无条件**计入。
+            # 只在 compact 计入时，M/L 档 835~953 仍然展开 → 默认窗口 1240×840
+            # 只有 3 行结果（全库最差格）；统一阈值后该区间折叠，「更多 ▸」
+            # 保住四个工具入口，结果行数随高度单调。
+            _fold = int(self.height()) < (
+                tools_fold_height(_scale) + _qh + 120)
             set_tools_row_folded(self, _fold)
             self._tools_folded = _fold
         # v9.12.1 / X-4：动作区不许被压扁 —— 构建时 sizeHint 尚未定型（父级会把孩子
@@ -972,8 +992,9 @@ class MainWindow(QMainWindow):
                 _q_scroll.setVisible(not compact)
             _q_host = getattr(self, "_quick_row_host", None)
             if _q_host is not None:
-                _q_host.setVisible(
-                    not bool(getattr(self, "_tools_folded", False)))
+                # G79b 契约：紧凑档保留「快捷填充：［编辑］」入口，不能随折叠整行消失。
+                # 只在极矮窗（<580，XS 档）让位；1280×800 折叠后仍有 8 行结果。
+                _q_host.setVisible(int(self.height()) >= 580)
             self._apply_compact_visibility(compact)
             # G78：布局模式/缩放变化后，按 chip 真实高度重算滚动区高度
             # （构建时窗口还没定型，父级会把它压扁 → chip 底部被裁）
@@ -1039,7 +1060,10 @@ class MainWindow(QMainWindow):
             _need = int(_tc.minimumSizeHint().height())
             _pp = getattr(self, "progress_panel", None)
             _pp_need = int(_pp.minimumSizeHint().height()) if _pp is not None else 0
-            # 进度表保底：表头 + 3 行（挂机场景至少能看到 3 条结果在动）
+            # 进度表保底：表头 + 3 行（挂机场景至少能看到 3 条结果在动）。
+            # Rev25 复核：进一步压顶部会裁掉常驻动作按钮（test_ui_compact_visibility
+            # 实测 btn_start 219x37/42）——"常驻区优先"契约不能靠压滚动区绕过。
+            # 结果行数问题改由折叠阈值处理（见 _apply_fold_and_min_heights）。
             _pp_rows_floor = max(_pp_need, 128)
             if _need + _pp_rows_floor <= _h:
                 _rest = max(_pp_rows_floor, _h - max(_top, _need))
@@ -1991,6 +2015,8 @@ class MainWindow(QMainWindow):
             from .busy import _restore_buttons
             _restore_buttons(self, _saved)
             _panel._diag_saved = {}
+        if _panel is not None:
+            _panel._diag_inflight = False
         self._mark_checklist("network")
         if not self._can_show_modal():
             try:

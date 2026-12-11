@@ -15,10 +15,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import inspect
+import json
 import os
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -185,6 +187,64 @@ def _call(label: str, started: float, fn):
     raise last
 
 
+def _gh_token() -> str:
+    """取 GitHub token：env 优先，其次 `gh auth token`（只进 curl 配置，不进 argv）。"""
+    tok = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
+    if tok:
+        return tok
+    try:
+        r = subprocess.run(
+            ["gh", "auth", "token"], capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=15)
+        return (r.stdout or "").strip() if r.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def _direct_upload(path: Path, release_id: int, name: str) -> bool:
+    """代理链路 408/900s 停滞时的直连兜底（curl --noproxy，实测 201）。
+
+    Rev25 真事故：本机 127.0.0.1:10808 代理上传 `uploads.github.com` 只有 ~16KB/s，
+    PyGithub 与 `gh release upload` 均超时；直连 43MB/38s、84MB/47s。
+    token 走 curl `--config -`（stdin），不出现在进程参数里。
+    """
+    tok = _gh_token()
+    if not tok:
+        print("[FAIL] 直连兜底缺少 token（GITHUB_TOKEN/GH_TOKEN 或 gh auth login）")
+        return False
+    url = (f"https://uploads.github.com/repos/{REPO}/releases/{int(release_id)}"
+           f"/assets?name={urllib.parse.quote(name)}")
+    cfg = (
+        f'header = "Authorization: token {tok}"\n'
+        'header = "Accept: application/vnd.github+json"\n'
+        'header = "Content-Type: application/octet-stream"\n'
+    )
+    cmd = [
+        "curl", "-sS", "-L", "--post301", "--post302", "--noproxy", "*", "--http1.1",
+        "--connect-timeout", "30", "--retry", "3", "--retry-all-errors",
+        "-X", "POST", "--config", "-",
+        "--data-binary", "@" + str(path), url,
+    ]
+    print(f"[NET] 直连上传 {name}（{path.stat().st_size} bytes）…", flush=True)
+    try:
+        r = subprocess.run(cmd, input=cfg, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=600)
+    except Exception as e:
+        print(f"[FAIL] 直连上传异常：{e}")
+        return False
+    if r.returncode != 0:
+        print(f"[FAIL] 直连上传 curl rc={r.returncode}: {(r.stderr or '')[-200:]}")
+        return False
+    try:
+        doc = json.loads(r.stdout)
+        ok = (int(doc.get("id") or 0) > 0
+              and int(doc.get("size") or -1) == path.stat().st_size)
+    except Exception:
+        ok = False
+    print(("[OK] 直连上传成功 " if ok else "[FAIL] 直连上传响应无法确认 ") + name)
+    return ok
+
+
 def _upload_portable(rel, started: float) -> None:
     """上传便携版 zip（G23-7 第二产物）；同名已存在则先删再传。"""
     for a in rel.get_assets():
@@ -206,8 +266,14 @@ def _upload_portable(rel, started: float) -> None:
             kwargs["timeout"] = 120
     except (TypeError, ValueError):
         pass
-    asset = _call("上传 " + PORTABLE_NAME + "（" + str(psize) + " bytes）",
-                  started, lambda: _upz(**kwargs))
+    try:
+        asset = _call("上传 " + PORTABLE_NAME + "（" + str(psize) + " bytes）",
+                      started, lambda: _upz(**kwargs))
+    except Exception as e:
+        print(f"[WARN] 便携包 PyGithub 上传失败：{e}；尝试直连兜底…")
+        if not _direct_upload(PORTABLE_ZIP, rel.id, PORTABLE_NAME):
+            raise
+        return
     print(f"[OK] 便携包上传成功 id={asset.id} size={asset.size}")
 
 
@@ -491,8 +557,14 @@ def main() -> int:
                       started, lambda: _up(**kwargs))
         print(f"[OK] 附件上传成功 id={asset.id} size={asset.size}")
     except Exception as e:
-        print(f"[FAIL] 上传失败：{e}")
-        return 1
+        print(f"[WARN] PyGithub 上传失败：{e}；尝试直连兜底…")
+        if not _direct_upload(DIST, rel.id, ARTIFACT_NAME):
+            print("[FAIL] 上传失败：主产物未上传")
+            return 1
+        # 不在坏代理上再查一次资产列表：上传响应已按远端 size 校验过。
+        # 后续下载校验用公开下载 URL（发布后 draft→published 才可访问）。
+        asset = None
+        print("[OK] 直连兜底完成（响应 size 与本地一致）")
 
     # G23-7 便携版 zip（第二产物；缺失/未生成不阻塞主产物发布）
     if PORTABLE_ZIP.exists():
@@ -510,9 +582,12 @@ def main() -> int:
     # （sha256 一致性最终以人工「独立下载复验」为准，见 docs/RELEASE_CHECKLIST.md）
     server_sha = ""
     try:
+        asset_url = (asset.browser_download_url if asset is not None else
+                     f"https://github.com/{REPO}/releases/download/{tag}/{ARTIFACT_NAME}")
+
         def _download():
             req = urllib.request.Request(
-                asset.browser_download_url,
+                asset_url,
                 headers={"Accept": "application/octet-stream"})
             with urllib.request.urlopen(req, timeout=120) as resp:
                 return resp.read()

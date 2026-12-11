@@ -478,3 +478,16 @@ EPIPE 还是 ECONNRESET 是 OS 内核时序决定的，同一平台都会变。�
   "https://uploads.github.com/repos/lza6/Git-clone-Max/releases/<id>/assets?name=Git-clone-Max.exe"`
   直连 38s/43MB 成功（HTTP 201），zip 47s；随后 `gh api -X PATCH releases/<id> -F draft=false` 正式发布。
   发布后仍需从 Release 独立下载 + sha256 比对 + 下载产物 health_check（本轮 `v9270-health-release.json` smoke 2805ms）。
+
+## 2026-12-11 · Rev25.1（四轨补齐 + 处刑复审闭环）
+- 四轨：UI 真点击 17 项（`evidence/ui-click-rev25.json`）；真实调用 CLI dry-run/MCP 握手/HTTP-SSE；
+  dist exe 隔离真克隆+二次更新+真下载 15,630,336B+GUI 建库（`evidence/exe-e2e-rev25.json`）；像素基线重定 40 张后 verify 0。
+- 两轮独立复审（本地 `claude -p --tools "" --effort low`，prompt 走 stdin 文件）：
+  UI 判「不通过」4 条必修 → 全部修复（120px 余量改无条件、守卫补 1240×840/1440×900、截图终态行去进度条、
+  Rev13 注释纠偏）；核心判 CONDITIONAL PASS → R1 直连兜底后不再走坏代理查资产、R2 `write_txn` 记录
+  `started` 不代提交外层、R3 补 v9 失败停在 8、R4 旧 keyring 单槽的 proxy 串迁回（token 置空）。
+- 复审另收窄 FTS 降级判据：只有 `no such module/tokenizer` 才降级；锁冲突/磁盘满上抛，不再把暂时性
+  失败永久固化为降级版本。删掉无调用点的 `_decrypt_or_keep`。
+- 坑：复审输出被后台超时杀掉过一次（文件 0 字节）——长 prompt 用 `run_in_background` + 30min 以上超时，
+  完成判据是输出文件非空且含 Verdict，不是进程还在。
+

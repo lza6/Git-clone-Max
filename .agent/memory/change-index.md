@@ -167,3 +167,5 @@ owner: memory-keeper
 | `gcm/ui/settings_panel.py` | 镜像测速/网络诊断触发禁用按钮（`_set_buttons_enabled`），完成槽恢复（含 GLOBAL_AUTH 早退） | Rev25 | test_rev25_busy_wiring + settings 171 例；行数 764 |
 | `gcm/ui/diag_dialog.py` / `busy.py` | 导出诊断包 busy 包裹；busy 注释同步（镜像测速已改走按钮禁用） | Rev25 | test_rev25_busy_wiring + test_c2_ux |
 | 测试/脚本 | 新增 `test_rev25_theme_contrast`(10) / `test_rev25_layout_matrix`(2) / `test_rev25_busy_wiring`(4) / `scripts/bench_result_flush.py`；测试文件 238→241 | Rev25 | `_EXPECTED_TEST_FILES` 241；README/CLAUDE 已同步 |
+| `gcm/db/txn.py` / `repo_db.py` / `settings.py` | `write_txn` 记录 `started`（外层事务不代提交）；FTS 降级只看 `no such module/tokenizer`；keyring 旧单槽 proxy 迁回、token 置空 | Rev25.1 | test_rev25_db_hardening（10 例）；改事务/迁移/keyring 必跑该文件 + DB 回归 |
+| `scripts/publish_release.py` | 直连兜底成功后不再查远端资产列表（改用公开下载 URL）；curl 补 `--post301/--post302` | Rev25.1 | test_rev25_publish_fallback（4 例） |

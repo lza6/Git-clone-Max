@@ -1,0 +1,27 @@
+{
+  "task": "pixel-baseline-rev25",
+  "date": "2026-12-11",
+  "previous_baseline_commit": "c9e5840 (Rev16)",
+  "verify_before": {
+    "exit": 1,
+    "changed": 15,
+    "total_baseline": 34,
+    "log": "evidence/rev25-pixel-verify-utf8.log"
+  },
+  "analysis": {
+    "method": "diff bbox + 目检代表图 + 背景色采样 + 垂直平移最小化",
+    "conclusion": "差异为 Rev16→Rev25 的主题 token（面板底色等）演进与布局位移（快捷填充行/设置网格），非渲染损坏；事件流差异来自时间戳（已冻结）",
+    "not_translation": true
+  },
+  "fixture_fixes": [
+    "事件流事件时间戳冻结（unittest.mock 固定 time.time）",
+    "下载页夹具去掉与「已完成 24/24」矛盾的 RUNNING 行"
+  ],
+  "new_baseline": {
+    "images": 40,
+    "bytes": 4542836,
+    "verify_after_exit": 0,
+    "log": "evidence/rev25-baseline-update.log"
+  },
+  "policy": "此后视觉改动轮必须 update_ui_baseline.py --verify exit 0；只跑截图脚本 exit 0 不算 UI 通过"
+}

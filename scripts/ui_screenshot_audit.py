@@ -153,8 +153,10 @@ def main() -> int:
 
     # 填充进度表
     win.progress_panel._prepare_table(len(specs))
+    # Rev25：夹具不得自相矛盾——结论条显示「已完成 24/24」时不能混入 RUNNING 行
+    # （否则截图作为验收证据会误导审阅者）。运行中态由 test_progress_ui 覆盖。
     statuses = [SyncStatus.SUCCESS, SyncStatus.SUCCESS, SyncStatus.FAILED,
-                SyncStatus.RUNNING, SyncStatus.CONFLICT, SyncStatus.SKIPPED,
+                SyncStatus.SKIPPED, SyncStatus.CONFLICT, SyncStatus.SKIPPED,
                 SyncStatus.CANCELLED]
     for i, spec in enumerate(specs):
         win.progress_panel._add_table_row(i, spec)
@@ -174,7 +176,8 @@ def main() -> int:
             win.progress_panel._on_worker_result(i, res)
         except Exception:
             pass
-        win.progress_panel._progress_values[i] = (i * 13) % 100
+        # 终态行不得再画进度条（复审实测 24/24 行仍显示 0/13/26% → 截图自相矛盾）。
+        # 运行中态的进度渲染由 test_progress_ui 覆盖；截图不伪造。
 
     sizes = [(1920, 1080), (1440, 900), (1366, 768), (1280, 800), (1024, 768)]
     themes = ["deep", "light", "nord", "hc"]
@@ -276,12 +279,15 @@ def main() -> int:
         from gcm.app.event_bus import EventBus, EventType
         from gcm.ui.event_panel import EventStreamDialog
         bus = EventBus()
-        for i in range(12):
-            bus.publish(EventType.TASK_RESULT, {"index": i, "key": f"o/r{i}",
-                                                "status": "success" if i % 3 else "failed",
-                                                "action": "cloned", "message": "克隆完成"})
-        bus.publish(EventType.TASK_ERROR, {"key": "o/r1", "category": "network",
-                                           "title": "网络连接失败", "action": "检查网络后重试"})
+        # Rev25：事件时间戳固定，否则每次截图都不同 → 像素基线必红。
+        from unittest import mock
+        with mock.patch("gcm.app.event_bus.time.time", return_value=1765000000.0):
+            for i in range(12):
+                bus.publish(EventType.TASK_RESULT, {"index": i, "key": f"o/r{i}",
+                                                    "status": "success" if i % 3 else "failed",
+                                                    "action": "cloned", "message": "克隆完成"})
+            bus.publish(EventType.TASK_ERROR, {"key": "o/r1", "category": "network",
+                                               "title": "网络连接失败", "action": "检查网络后重试"})
         dlg = EventStreamDialog(bus=bus, parent=win)
         dlg.resize(860, 520)
         dlg.show()

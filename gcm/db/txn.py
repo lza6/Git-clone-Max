@@ -27,6 +27,7 @@ from typing import Any
 @contextlib.contextmanager
 def write_txn(db: Any) -> Iterator[Any]:
     """见模块文档。``db`` 需有 `_conn`（sqlite3 连接）与 `_begin_immediate()`。"""
+    started = not db._conn.in_transaction
     db._begin_immediate()
     try:
         yield db._conn
@@ -38,4 +39,6 @@ def write_txn(db: Any) -> Iterator[Any]:
             _warn(f"DB 回滚失败（事务可能仍悬挂，后续写入可能卡住）：{e}")
         raise
     else:
-        db._conn.commit()
+        # 已有外层事务时提交权归外层：内层提前 commit 会让外层后续语句失去回滚点。
+        if started:
+            db._conn.commit()

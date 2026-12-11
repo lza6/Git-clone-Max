@@ -1,0 +1,14 @@
+{
+  "version": "9.27.1",
+  "archive_version": "9.27.1",
+  "exe_sha256": "12a95f756a422930efa7559d09fecf2b7a0d7b1a442830b5041928096a972495",
+  "zip_sha256": "4bf1853395e70d9fcba7d6e0565f61cccc15e1ce7ea083eed6f56902c38726dc",
+  "exe_size": 43953326,
+  "zip_size": 84239029,
+  "started_ok": true,
+  "repos_db_created": true,
+  "smoke_ms": 3324,
+  "elapsed_ms": 7901,
+  "checked_at": "2026-12-11T19:08:31+08:00",
+  "artifacts_exist": true
+}

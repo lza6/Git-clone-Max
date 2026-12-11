@@ -1332,4 +1332,7 @@ EN = {
     '过滤进度': 'Filter progress',
     '按仓库名过滤进度表（留空 = 显示全部）：': 'Filter the progress table by repository name (empty = show all):',
 
+    '诊断线程启动失败：{e}': 'Failed to start diagnostics thread: {e}',
+    '测速线程启动失败：{e}': 'Failed to start mirror probe thread: {e}',
+    '检测到旧版 keyring 单槽中的代理串，已迁移到代理设置；token 槽已清空，如需 GitHub 令牌请重新填写': 'Found a proxy string in the legacy keyring slot and migrated it to the proxy setting; the token slot was cleared — re-enter your GitHub token if needed',
 }

@@ -148,12 +148,14 @@ class TestThemedQssFollowsContrast(unittest.TestCase):
                             return_value=Qt.ContrastPreference.HighContrast), \
                     mock.patch("gcm.app.system_theme.detect_system_light_theme",
                                return_value=False):
+                win._last_theme_probe = 0.0  # 绕过 1s 激活节流
                 win.changeEvent(QEvent(QEvent.Type.ActivationChange))
                 self.assertEqual(th.current_theme(), "hc")
             with mock.patch("gcm.ui.theme.system_contrast_preference",
                             return_value=Qt.ContrastPreference.NoPreference), \
                     mock.patch("gcm.app.system_theme.detect_system_light_theme",
                                return_value=False):
+                win._last_theme_probe = 0.0
                 win.changeEvent(QEvent(QEvent.Type.ActivationChange))
                 self.assertEqual(th.current_theme(), "deep")
         finally:

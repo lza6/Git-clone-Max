@@ -1,0 +1,96 @@
+{
+  "task": "ui-click-rev25",
+  "status": "pass",
+  "checks": [
+    {
+      "name": "selftest_click_runs_and_logs",
+      "ok": true,
+      "detail": "log_ok=True enabled=True"
+    },
+    {
+      "name": "selftest_busy_during_git",
+      "ok": true,
+      "detail": "enabled_during_git=[False]"
+    },
+    {
+      "name": "selftest_modal_shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "diag_click_disables_button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "diag_click_restores_button",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "diag_result_reaches_gui_log",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mirror_probe_empty_path_warns",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "export_report_writes_file",
+      "ok": true,
+      "detail": "size=73"
+    },
+    {
+      "name": "backup_db_writes_file",
+      "ok": true,
+      "detail": "new=['repos-20261211-203000.db']"
+    },
+    {
+      "name": "diag_bundle_zip_created",
+      "ok": true,
+      "detail": "size=1587"
+    },
+    {
+      "name": "diag_bundle_contents_manifest",
+      "ok": true,
+      "detail": "entries=['manifest.json', 'report.txt', 'events.jsonl', 'app.log', 'notify.log', 'error.log']"
+    },
+    {
+      "name": "diag_bundle_no_plaintext_tokens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tab_click_1",
+      "ok": true,
+      "detail": "current=1"
+    },
+    {
+      "name": "tab_click_2",
+      "ok": true,
+      "detail": "current=2"
+    },
+    {
+      "name": "tab_click_0",
+      "ok": true,
+      "detail": "current=0"
+    },
+    {
+      "name": "start_invalid_input_no_batch",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cancel_idle_no_crash",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "folded_more_menu_available",
+      "ok": true,
+      "detail": "folded=True menu_ok=True"
+    }
+  ]
+}

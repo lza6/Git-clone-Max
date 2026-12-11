@@ -48,12 +48,12 @@ class RepoProfileMixin:
 
     def set_repo_profile(self, repo_id: int, profile: RepoProfile) -> None:
         """整列替换一个仓库的画像（探测结果）。"""
-        with self._lock:
+        from .txn import write_txn
+        with self._lock, write_txn(self):
             self._conn.execute(
                 "UPDATE repos SET profile_json=?,"
                 " updated_at=datetime('now','localtime') WHERE id=?",
                 (profile.to_json(), int(repo_id)))
-            self._conn.commit()
 
     def get_repo_profile(self, owner: str, repo: str,
                          host: str = "github.com") -> RepoProfile:

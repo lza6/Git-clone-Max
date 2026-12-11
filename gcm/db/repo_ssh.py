@@ -39,8 +39,8 @@ class SshKeyMixin:
 
     def set_ssh_key(self, repo_id: int, key_path: str) -> None:
         """为仓库指定 SSH 私钥路径（clone/fetch 时经 `GIT_SSH_COMMAND` 注入）。"""
-        with self._lock:
+        from .txn import write_txn
+        with self._lock, write_txn(self):
             self._conn.execute(
                 "UPDATE repos SET ssh_key=?, updated_at=datetime('now','localtime') WHERE id=?",
                 (str(key_path or ""), repo_id))
-            self._conn.commit()

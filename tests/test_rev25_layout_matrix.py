@@ -139,6 +139,41 @@ class TestLayoutMatrix(unittest.TestCase):
         after = (self.win.minimumWidth(), self.win.minimumHeight())
         self.assertEqual(before, after, f"切页改变了最小尺寸：{before} -> {after}")
 
+    def _visible_rows(self) -> int:
+        t = self.win.progress_panel.table
+        rh = t.rowHeight(0) if t.rowCount() else 0
+        vh = t.viewport().height()
+        return sum(1 for r in range(t.rowCount())
+                   if rh and 0 <= t.rowViewportPosition(r)
+                   and t.rowViewportPosition(r) + rh <= vh)
+
+    def test_results_floor_realistic_fixture(self) -> None:
+        """挂机场景保底：24 条结果 + 快捷填充行存在时，常见尺寸至少 7 行。
+
+        Rev25 真事故：1280×800 只显示 3 行，而 1024×768 折叠态显示 9 行
+        （窗口越高结果越少）。折叠阈值计入快捷填充行后修掉倒挂。
+        """
+        from PyQt6.QtTest import QTest
+        from gcm.models import RepoSpec, SyncAction, SyncResult, SyncStatus
+        specs = [RepoSpec(owner="bench", repo=f"r{i}",
+                          url_https=f"https://github.com/bench/r{i}.git")
+                 for i in range(24)]
+        panel = self.win.progress_panel
+        panel._prepare_table(len(specs))
+        for i, spec in enumerate(specs):
+            panel._add_table_row(i, spec)
+            panel._on_worker_result(i, SyncResult(
+                spec=spec, status=SyncStatus.SUCCESS,
+                action=SyncAction.CLONED, message="ok", duration_ms=1200))
+        for size, floor in (((1024, 768), 7), ((1280, 800), 7),
+                            ((1240, 840), 7), ((1440, 900), 7),
+                            ((1440, 1000), 7)):
+            with self.subTest(size=size):
+                self.win.resize(*size)
+                QTest.qWait(600)
+                self.assertGreaterEqual(self._visible_rows(), floor,
+                                        f"{size} 结果可见行数低于 {floor}")
+
 
 if __name__ == "__main__":
     unittest.main()

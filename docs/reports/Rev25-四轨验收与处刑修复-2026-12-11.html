@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rev25 / Rev25.1 四轨验收与处刑修复 · 变更报告 · 2026-12-11</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2129;--line:#30363d;--fg:#e6edf3;
+        --dim:#8b949e;--accent:#58a6ff;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--purple:#bc8cff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:15px/1.75 -apple-system,"Segoe UI","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:48px 24px 120px}
+  header{border-bottom:1px solid var(--line);padding-bottom:28px;margin-bottom:40px}
+  h1{font-size:2.1rem;margin:0 0 10px;letter-spacing:-.02em}
+  h2{font-size:1.35rem;margin:52px 0 14px;padding-left:12px;border-left:3px solid var(--accent)}
+  h3{font-size:1.05rem;margin:30px 0 10px;color:var(--accent)}
+  .sub{color:var(--dim);font-size:.94rem}
+  .lede{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin:26px 0}
+  .lede strong{color:var(--accent)}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:.9rem}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);font-weight:600;color:var(--dim);text-transform:uppercase;
+     font-size:.76rem;letter-spacing:.06em}
+  tr:nth-child(even) td{background:rgba(255,255,255,.015)}
+  code{background:var(--panel2);padding:2px 6px;border-radius:4px;
+    font-family:"SFMono-Regular",Consolas,monospace;font-size:.86em;color:var(--purple)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    padding:15px 17px;overflow-x:auto;font-size:.84rem;line-height:1.6}
+  pre code{background:none;padding:0;color:var(--fg)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.75rem;font-weight:600}
+  .p-ok{background:rgba(63,185,80,.15);color:var(--ok);border:1px solid rgba(63,185,80,.35)}
+  .p-bad{background:rgba(248,81,73,.15);color:var(--bad);border:1px solid rgba(248,81,73,.35)}
+  .p-warn{background:rgba(210,153,34,.15);color:var(--warn);border:1px solid rgba(210,153,34,.35)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:16px 0}
+  .card.bad{border-left:3px solid var(--bad)} .card.ok{border-left:3px solid var(--ok)}
+  .card.warn{border-left:3px solid var(--warn)}
+  .why{color:var(--dim);font-size:.9rem;margin-top:8px}
+  ul{padding-left:22px} li{margin:6px 0}
+  .quiz{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:26px;margin-top:26px}
+  .q{padding:18px 0;border-bottom:1px dashed var(--line)}
+  .q:last-of-type{border-bottom:none}
+  .q .stem{font-weight:600;margin-bottom:11px}
+  .opt{display:block;padding:8px 12px;margin:5px 0;border-radius:7px;cursor:pointer;
+    border:1px solid transparent;transition:.12s}
+  .opt:hover{background:var(--panel2);border-color:var(--line)}
+  .opt input{margin-right:9px}
+  .fb{margin-top:9px;font-size:.88rem;display:none}
+  .fb.show{display:block} .fb.good{color:var(--ok)} .fb.bad{color:var(--bad)}
+  .score{position:sticky;bottom:0;margin-top:22px;padding:16px 20px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:10px;display:flex;justify-content:space-between;
+    align-items:center;gap:16px;flex-wrap:wrap}
+  button{background:var(--accent);color:#04121f;border:0;border-radius:7px;padding:10px 20px;
+    font-weight:700;font-size:.9rem;cursor:pointer}
+  button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+  #verdict{font-weight:700}
+  footer{margin-top:60px;padding-top:22px;border-top:1px solid var(--line);color:var(--dim);font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Rev25 / Rev25.1：四轨验收与处刑修复</h1>
+  <p class="sub">Git-clone-Max · 变更报告 · 2026-12-11 · 依据仓库内可复现证据</p>
+</header>
+
+<div class="lede">
+  <strong>一句话：</strong>Rev25 的功能（系统高对比主题、响应式几何矩阵、忙态、发布直连兜底）
+  与 Rev25.1 的高危修复（FTS 首启降级、keyring 分槽、写事务回滚、折叠倒挂）都落在代码和测试里；
+  四轨验收真实跑过，两轮独立复审先判「不通过 / CONDITIONAL PASS」，修复后核心域复审判
+  <span class="pill p-ok">PASS</span>。未闭环项在第六节逐条列出，没有一项被包装成完成。
+</div>
+
+<h2>一、交付内容</h2>
+<table>
+  <tr><th>能力</th><th>落点</th><th>证据</th></tr>
+  <tr><td>auto 主题响应系统高对比</td><td><code>gcm/ui/theme.py</code>：<code>resolve_theme_name(contrast=)</code>、<code>system_contrast_preference</code>；窗口激活重查 + 1s 节流</td><td><code>tests/test_rev25_theme_contrast.py</code>（10 例）</td></tr>
+  <tr><td>响应式几何矩阵 / 折叠倒挂修复</td><td>XS/S/M/L 档位；120px 余量<strong>无条件</strong>计入折叠阈值；默认 1240×840 从 3 行回到 9 行</td><td><code>test_rev25_layout_matrix.py</code>（3 例，含 (1240,840)/(1440,900)）</td></tr>
+  <tr><td>忙态接线</td><td>环境自检 / 诊断包导出 / 镜像测速 / 网络诊断；线程启动失败恢复按钮</td><td><code>test_rev25_busy_wiring.py</code>（4 例）</td></tr>
+  <tr><td>5vj 高危三项</td><td>FTS 首次启动可降级；keyring 按字段分槽 + 旧单槽 proxy 迁移；mixin 写事务 rollback；<code>write_txn</code> 记录 <code>started</code></td><td><code>test_rev25_db_hardening.py</code>（10 例）</td></tr>
+  <tr><td>发布上传直连兜底</td><td>PyGithub 超时后 <code>curl --noproxy '*'</code> 直连；token 走 <code>--config -</code>；兜底成功后不再走坏代理查资产</td><td><code>test_rev25_publish_fallback.py</code>（4 例）</td></tr>
+  <tr><td>截图与像素基线</td><td>事件时间戳冻结、终态行不再画进度条、重定 40 张基线</td><td><code>scripts/ui_screenshot_audit.py</code> + <code>update_ui_baseline --verify</code> exit 0</td></tr>
+</table>
+
+<h2>二、四轨验收（真实执行）</h2>
+<table>
+  <tr><th>轨道</th><th>做了什么</th><th>结果</th></tr>
+  <tr><td>UI 截图 + 真实点击</td><td>QTest 真点击：自检、诊断、镜像测速空路径、报告导出、备份、诊断包内容与 token 前缀扫描、页签、非法启动、空闲取消、折叠菜单</td><td><span class="pill p-ok">17 / 17 PASS</span> <code>evidence/ui-click-rev25.json</code></td></tr>
+  <tr><td>真实调用</td><td>CLI 非法输入退出码 2；MCP stdio 握手三跳；HTTP/SSE 事件流实调</td><td><span class="pill p-ok">PASS</span> <code>evidence/rev25-quickstart.log</code></td></tr>
+  <tr><td>真实 E2E</td><td>dist exe + 隔离 <code>GCM_DATA_DIR</code>：真克隆 Hello-World → 二次更新 → 真下载 <code>gh</code> MSI 15,630,336B（头 <code>D0CF11E0A1B11AE1</code>）→ GUI 启动/退出/建库</td><td><span class="pill p-ok">11 / 11 PASS</span> <code>evidence/exe-e2e-rev25b.json</code></td></tr>
+  <tr><td>独立复审</td><td>UI 域与核心域各一轮；核心域修复后再复审</td><td><span class="pill p-warn">UI：不通过 → 已修</span> <span class="pill p-warn">核心：CONDITIONAL → 修复后 PASS</span></td></tr>
+</table>
+
+<h2>三、两轮复审发现了什么</h2>
+
+<div class="card bad">
+  <h3 style="margin-top:0">UI / 布局：默认窗口就是最差现场</h3>
+  <p>120px 余量只在紧凑档计入，M/L 档 835~953 高度仍展开 → 默认 <strong>1240×840 只有 3 行结果</strong>，
+  而缩到 1280×800 反而有 10 行。另有三条：截图夹具给 24/24 终态行仍画进度条；守卫样本绕开默认窗口；
+  Rev13 注释把「没实现」写成「已实现」。</p>
+  <p class="why">修复：阈值无条件 +120；守卫补 (1240,840) 与 (1440,900)；删掉 <code>_progress_values</code> 覆写；
+  注释改写。修复后实测默认窗口 9 行，且随高度单调。</p>
+</div>
+
+<div class="card bad">
+  <h3 style="margin-top:0">核心 / DB / 发布：四条必修</h3>
+  <ul>
+    <li><strong>R1</strong>：直连兜底成功后立刻调用 <code>rel.get_assets()</code> —— 又走同一条坏代理，异常不在 try 内，会以 traceback 打断发布。已删除该调用，改用公开下载 URL。</li>
+    <li><strong>R2</strong>：<code>_begin_immediate</code> 的注释宣称修掉「提交不属于自己的事务」，但 <code>write_txn</code> 仍无条件 commit。已改为 <code>started = not in_transaction</code>，提交权归开启者。</li>
+    <li><strong>R3</strong>：v9 迁移失败「停在 8」的保护零覆盖。已补 <code>test_v9_failure_leaves_version_at_8</code>。</li>
+    <li><strong>R4</strong>：旧版 keyring 单槽最后写的是 proxy，升级后它会被当成 token。已加旧槽迁移：代理串迁回 proxy，token 置空并提示重填。</li>
+  </ul>
+  <p class="why">另收窄 FTS 降级判据：只有 <code>no such module / no such tokenizer</code> 才降级；
+  锁冲突、磁盘满等暂时性错误上抛，否则一次并发写锁会把 <code>user_version</code> 永久推到 9、再也不重试建表。</p>
+</div>
+
+<div class="card ok">
+  <h3 style="margin-top:0">修复轮复审判定：PASS</h3>
+  <p>R1–R4 逐条确认成立；非阻塞说明：嵌套 <code>write_txn</code> 的 rollback 仍会回滚外层，
+  但本项目所有嵌套用法异常都穿透到最外层，结果等价；只有将来出现“外层捕获内层异常后继续写”才需要 SAVEPOINT。</p>
+</div>
+
+<h2>四、门禁与发布（实跑）</h2>
+<table>
+  <tr><th>检查</th><th>命令</th><th>结果</th></tr>
+  <tr><td>静态</td><td><code>ruff check gcm</code> / <code>mypy gcm</code></td><td>0 error / 162 files Success</td></tr>
+  <tr><td>文档漂移</td><td><code>scripts/doc_drift_check.py</code></td><td>DRIFT 0</td></tr>
+  <tr><td>i18n</td><td><code>scripts/i18n_coverage.py</code></td><td>I18N OK</td></tr>
+  <tr><td>快集</td><td><code>scripts/ci_run_fast.py</code>（coverage）</td><td>Ran 2529 · 0F · 0E · skip6 · coverage 81%（<code>evidence/rev251-fast5.log</code>）</td></tr>
+  <tr><td>全量</td><td><code>unittest discover -s tests</code></td><td>Ran 2658 · OK (skipped=4) · 591s（<code>evidence/rev251-discover2.log</code>）</td></tr>
+  <tr><td>像素基线</td><td><code>update_ui_baseline.py --verify</code></td><td>40 张 exit 0</td></tr>
+  <tr><td>产物</td><td>PyInstaller → portable zip → winget → <code>health_check --json</code></td><td>exe 43,957,751B（sha <code>bee7a15f…</code>）· zip 84,246,077B · <code>started_ok=true</code> · smoke 2806ms</td></tr>
+  <tr><td>发布</td><td>commit → push → tag → Release → 独立下载 sha 比对</td><td>GATE_RELEASE</td></tr>
+</table>
+
+<h2>五、这轮踩到的坑</h2>
+<ul>
+  <li><strong>代理上传/下载会截断，不是慢。</strong>本机 127.0.0.1:10808 上传 <code>uploads.github.com</code> 约 16KB/s 并停滞（PyGithub 900s 超时，直连 43MB/38s）；下载 <code>objects.githubusercontent.com</code> 大文件两次分别截断在 10,400,878 / 12,961,984B。产品在此条件下正确返回 rc=1 并保留 <code>.part</code>；E2E 对 GitHub 域改走直连完成 15.6MB 下载。</li>
+  <li><strong>复审进程活着 ≠ 复审完成。</strong>一次后台复审被超时杀掉，输出文件 0 字节。完成判据只能是输出非空且含 Verdict。</li>
+  <li><strong>像素基线过期不能靠“截图 exit 0”掩盖。</strong>15/34 张超容差，必须逐张定性（主题 token 演进 + 布局位移）后才能重定，否则会把真回归一起接受。</li>
+  <li><strong>CLI 克隆路径 <code>db=None</code>。</strong>E2E 里把“数据库已创建”的断言行放在 GUI 冒烟之前会永远失败；这不是产品 bug，是断言顺序错了。</li>
+  <li><strong>并发跑复审 + 全量测试会互相拖垮。</strong>磁盘与句柄耗尽导致 0xC0000142 / Errno 28；长任务串行跑，或先清临时目录。</li>
+</ul>
+
+<h2>六、未闭环与已知边界</h2>
+<ul>
+  <li><strong>时间预算按单条命令重算（5vj #4）</strong>：clone 降级链最多 4 次调用，<code>_update</code> 不传 budget；修法要动 17 个调用点，登记到 9.27.2，不在本轮假装修好。</li>
+  <li><strong>许可证（beads y94）</strong>：MIT 与 PyQt6 GPLv3/商业授权仍待用户拍板，不得对外宣称“MIT 可商用”。</li>
+  <li><strong>真机项（beads 13k / cuz）</strong>：多显示器、NVDA/系统高对比、触摸与撤销的真实硬件验证未做。</li>
+  <li><strong>紧凑档折叠时快速填充编辑入口不可达</strong>：既有契约（G79b），P3，未加菜单兜底。</li>
+  <li><strong>同步重操作仍未线程化</strong>：文件校验、数据目录迁移、清理历史、导入元数据都在 GUI 线程，<code>busy()</code> 只提供名义反馈；线程化需单独立项 + 真机 soak。</li>
+  <li><strong>嵌套 <code>write_txn</code> 的 rollback 不对称</strong>：当前无受影响调用者；出现“外层捕获内层异常后继续写”时改 SAVEPOINT。</li>
+</ul>
+
+<h2>七、小测验（必须通过）</h2>
+<p class="sub">10 题，答完点提交，需要全对。</p>
+
+<div class="quiz" id="quiz">
+  <div class="q" data-answer="b">
+    <div class="stem">1. 为什么折叠阈值的 120px 余量必须无条件计入，而不能只在紧凑档计入？</div>
+    <label class="opt"><input type="radio" name="q1" value="a">A. 因为紧凑档的字更大</label>
+    <label class="opt"><input type="radio" name="q1" value="b">B. 否则默认窗口 1240×840 落在 M 档展开区，只有 3 行结果，比缩小的 1280×800 还少</label>
+    <label class="opt"><input type="radio" name="q1" value="c">C. 因为 120 是魔数，必须固定</label>
+    <div class="fb" data-good="对。倒挂的根因就是余量只对 S 档生效，默认窗口正好落在最差格。" data-bad="不对。关键是默认窗口落在 M 档展开区，结果行数反而最少。"></div>
+  </div>
+
+  <div class="q" data-answer="c">
+    <div class="stem">2. FTS 建表失败时，为什么只有 <code>no such module/tokenizer</code> 允许降级？</div>
+    <label class="opt"><input type="radio" name="q2" value="a">A. 因为其它错误信息更长</label>
+    <label class="opt"><input type="radio" name="q2" value="b">B. 因为降级会删除用户数据</label>
+    <label class="opt"><input type="radio" name="q2" value="c">C. 锁冲突/磁盘满是暂时性错误；降级会把 user_version 永久推到 9，之后再也不重试建表</label>
+    <div class="fb" data-good="对。一次并发写锁就能永久丢掉全文搜索，这是不可接受的降级。" data-bad="不对。问题在于暂时性错误会被固化，且此后不再重试。"></div>
+  </div>
+
+  <div class="q" data-answer="b">
+    <div class="stem">3. <code>write_txn</code> 进入时发现已经有事务，退出时应该做什么？</div>
+    <label class="opt"><input type="radio" name="q3" value="a">A. 照常 commit，保证写入可见</label>
+    <label class="opt"><input type="radio" name="q3" value="b">B. 不 commit：提交权归开事务的外层，内层提前提交会让外层后续语句失去回滚点</label>
+    <label class="opt"><input type="radio" name="q3" value="c">C. rollback 掉外层事务</label>
+    <div class="fb" data-good="对。用 <code>started = not in_transaction</code> 记录归属，只有自己开的才提交。" data-bad="不对。内层代为提交会破坏外层的回滚语义。"></div>
+  </div>
+
+  <div class="q" data-answer="a">
+    <div class="stem">4. 旧版 keyring 单槽里，升级后最可能读到什么？</div>
+    <label class="opt"><input type="radio" name="q4" value="a">A. 代理 URL —— 保存顺序里 proxy 最后写，覆盖了 token</label>
+    <label class="opt"><input type="radio" name="q4" value="b">B. 一定是空串</label>
+    <label class="opt"><input type="radio" name="q4" value="c">C. 所有字段的 JSON</label>
+    <div class="fb" data-good="对。所以迁移要识别代理串、迁回 proxy，并把 token 置空提示重填。" data-bad="不对。旧实现所有字段共用一个槽，后写的 proxy 覆盖了前面的 token。"></div>
+  </div>
+
+  <div class="q" data-answer="c">
+    <div class="stem">5. 直连兜底上传成功后，为什么不能立刻调用 <code>rel.get_assets()</code> 取资产？</div>
+    <label class="opt"><input type="radio" name="q5" value="a">A. 因为会重复上传</label>
+    <label class="opt"><input type="radio" name="q5" value="b">B. 因为 PyGithub 不支持</label>
+    <label class="opt"><input type="radio" name="q5" value="c">C. 那次调用又走坏代理，超时异常不在 try 内，会打断已经成功的发布</label>
+    <div class="fb" data-good="对。上传响应已校验 size，后续下载校验用公开 URL 即可。" data-bad="不对。问题在于它回到同一条坏代理，且异常没人接。"></div>
+  </div>
+
+  <div class="q" data-answer="b">
+    <div class="stem">6. 像素基线 verify 失败时，正确的下一步是什么？</div>
+    <label class="opt"><input type="radio" name="q6" value="a">A. 直接重定基线，让 verify 变绿</label>
+    <label class="opt"><input type="radio" name="q6" value="b">B. 逐张确认差异是预期演进还是回归；只有预期演进才重定，然后 verify 必须 exit 0</label>
+    <label class="opt"><input type="radio" name="q6" value="c">C. 调大容差直到通过</label>
+    <div class="fb" data-good="对。重定基线是接受变化，不是让检查闭嘴。" data-bad="不对。没有逐张定性的重定会把真回归一起接受。"></div>
+  </div>
+
+  <div class="q" data-answer="a">
+    <div class="stem">7. 截图夹具里「24/24 已完成」的行为什么不能有进度值？</div>
+    <label class="opt"><input type="radio" name="q7" value="a">A. 终态行画进度条自相矛盾；delegate 只要 pct≥0 就会画，必须在结果回调后保持 -1</label>
+    <label class="opt"><input type="radio" name="q7" value="b">B. 因为进度条会拖慢渲染</label>
+    <label class="opt"><input type="radio" name="q7" value="c">C. 因为截图工具不支持</label>
+    <div class="fb" data-good="对。夹具不能为了“好看”伪造运行态视觉。" data-bad="不对。问题是终态与运行态视觉冲突。"></div>
+  </div>
+
+  <div class="q" data-answer="c">
+    <div class="stem">8. dist exe 的 E2E 里，为什么“数据库已创建”的断言要放在 GUI 冒烟之后？</div>
+    <label class="opt"><input type="radio" name="q8" value="a">A. 因为 GUI 才会建库，CLI 永远不建</label>
+    <label class="opt"><input type="radio" name="q8" value="b">B. 因为数据库文件需要几分钟才出现</label>
+    <label class="opt"><input type="radio" name="q8" value="c">C. CLI 克隆模式 <code>db=None</code>，不建库；建库发生在 GUI 路径</label>
+    <div class="fb" data-good="对。断言顺序错了会被当成产品 bug，实际是测试路径不同。" data-bad="不对。CLI 克隆路径根本不持有数据库。"></div>
+  </div>
+
+  <div class="q" data-answer="b">
+    <div class="stem">9. 为什么独立 <code>--serve</code> 进程看不到 GUI 里克隆产生的事件？</div>
+    <label class="opt"><input type="radio" name="q9" value="a">A. 因为事件被加密了</label>
+    <label class="opt"><input type="radio" name="q9" value="b">B. 事件总线是进程内的；SSE 必须由 GUI 进程托管的本地 API 提供</label>
+    <label class="opt"><input type="radio" name="q9" value="c">C. 因为端口冲突</label>
+    <div class="fb" data-good="对。两个进程各有自己的 EventBus，不互通。" data-bad="不对。根因是进程内总线，不是加密或端口。"></div>
+  </div>
+
+  <div class="q" data-answer="a">
+    <div class="stem">10. 后台复审“进程还在跑”能作为完成证据吗？</div>
+    <label class="opt"><input type="radio" name="q10" value="a">A. 不能；完成判据是输出文件非空且包含明确判定（PASS/CHANGE）</label>
+    <label class="opt"><input type="radio" name="q10" value="b">B. 能，进程活着说明还在工作</label>
+    <label class="opt"><input type="radio" name="q10" value="c">C. 能，只要超时时间足够长</label>
+    <div class="fb" data-good="对。本轮就出现过被超时杀掉、输出 0 字节的情况。" data-bad="不对。进程状态不等于产出，必须检查输出内容。"></div>
+  </div>
+
+  <div class="score">
+    <div id="verdict">未提交</div>
+    <div>
+      <button onclick="grade()">提交</button>
+      <button class="ghost" onclick="reset()">重做</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <p>证据链：<code>docs/验证记录-20261211.md</code> §7–§9 · <code>evidence/ui-click-rev25.json</code> ·
+     <code>evidence/exe-e2e-rev25.json</code> · <code>evidence/code-review-rev25-ui.md</code> ·
+     <code>evidence/code-review-rev25-core.md</code> · <code>evidence/code-review-rev25-core-r2.md</code> ·
+     <code>tests/test_rev25_*.py</code>。</p>
+  <p>本报告只陈述仓库内可复现的事实；“未闭环”一节列出的项没有被声称完成。</p>
+</footer>
+</div>
+<script>
+function grade(){
+  const qs=[...document.querySelectorAll('.q')];
+  let right=0, unanswered=0;
+  qs.forEach((q)=>{
+    const pick=q.querySelector('input:checked');
+    const fb=q.querySelector('.fb');
+    fb.classList.remove('show','good','bad');
+    if(!pick){unanswered++;fb.textContent='未作答';fb.classList.add('show','bad');return;}
+    if(pick.value===q.dataset.answer){
+      right++; fb.textContent='✓ '+fb.dataset.good; fb.classList.add('show','good');
+    }else{ fb.textContent='✗ '+fb.dataset.bad; fb.classList.add('show','bad'); }
+  });
+  const v=document.getElementById('verdict'); const total=qs.length;
+  if(unanswered){ v.textContent=`还有 ${unanswered} 题未作答`; v.style.color='var(--dim)'; }
+  else if(right===total){ v.textContent=`✅ 通过 ${right}/${total} —— 你可以接手这份变更了`; v.style.color='var(--ok)'; }
+  else { v.textContent=`❌ 未通过 ${right}/${total} —— 读上面的解析后重做`; v.style.color='var(--bad)'; }
+  v.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function reset(){
+  document.querySelectorAll('.q input').forEach(i=>i.checked=false);
+  document.querySelectorAll('.fb').forEach(f=>f.classList.remove('show','good','bad'));
+  const v=document.getElementById('verdict'); v.textContent='未提交'; v.style.color='var(--fg)';
+}
+</script>
+</body>
+</html>

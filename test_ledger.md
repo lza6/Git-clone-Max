@@ -5,7 +5,7 @@
 > 这边是**跑了证明什么**（接缝 ↔ 用例 ↔ 最后结果）。
 > 只记录本轮真实运行过的结果；引用历史结果必须标日期。
 
-**最后更新**：2026-12-11（v9.27.0：Rev20 新增 S66–S68 感知调度投放、队列时间窗 UI、告警阈值设置）。各接缝的**引入版本**写在下表 S 行的括号里 —— 这里不再堆版本沿革（堆一行会让每次发版都撞版本守卫，且读者也读不出哪条是什么时候加的）。
+**最后更新**：2026-12-11（v9.27.1：Rev20 新增 S66–S68 感知调度投放、队列时间窗 UI、告警阈值设置）。各接缝的**引入版本**写在下表 S 行的括号里 —— 这里不再堆版本沿革（堆一行会让每次发版都撞版本守卫，且读者也读不出哪条是什么时候加的）。
 
 ---
 
@@ -17,7 +17,7 @@
 |----|------|--------|--------|---------|---------|
 | S01 | 原始输入 → URL 解析 | `ui/main_window` 输入区、文件导入 | `app/url_lib.parse_urls` | 跳过 `#` 注释；支持 6 平台 + SSH + 短格式；错误逐条回显 | `test_themes.TestThemeLogAndHighlight.test_maybe_validate_url` · `test_url_lib*` |
 | S02 | 引擎 → git 子进程 | `app/engine` | `git/service.GitService` | `encoding="utf-8", errors="replace"`；`GIT_CONFIG_*` **追加**不覆盖；代理/令牌注入 | `test_g66_patch.TestSubprocessTextDecoding` · `TestG69_18NoGitConfigEnvPollution` |
-| S03 | worker 结果 → SQLite | `app/engine._on_result`（单线程写） | `db/repo_db` | `BEGIN IMMEDIATE` + `busy_timeout=30000`；参数化查询 | `test_g67_closure` · `test_db*` |
+| S03 | worker 结果 → SQLite | `app/engine._on_result`（单线程写） | `db/repo_db` | `BEGIN IMMEDIATE` + `busy_timeout=30000`；参数化查询；**所有 mixin 写方法走 `write_txn`**（失败 rollback 不留悬挂事务）；`_begin_immediate` 用 `in_transaction`，锁错误原样上抛（Rev25.1） | `test_g67_closure` · `test_db*` · `test_rev25_db_hardening` |
 | S04 | DB → UI 模型 | `db/repo_db` | `ui/progress_table` · `ui/manage_model` | 行数/列语义一致；越界补行；**过滤条件必须被视图消费**；过期行有颜色角色 | `test_progress_ui` · `test_g67_closure`（重投复用批次上下文）· `test_g69_wiring_gaps`（过滤/高亮/收藏黑名单）· `test_g53_radar`（雷达图+统计中心挂载） |
 | S05 | 设置控件 → 落盘 | `ui/settings_panel` | `db/settings.SettingsStore` | 每个控件都有保存回调；敏感字段加密（token/host_tokens/ssh_key/**proxy**）；跨进程锁；pid/tid 唯一 tmp 名 | `test_g68_settings_ui` · `test_g67_closure.TestCrossProcessLock` · `TestG69_18WiringClosure` |
 | S06 | 设置字段 → 消费方 | `db/settings.Settings` | 引擎/扫描器/调度器 | **只写不读 = 用户改了没用**；只读不写 = 用户够不到；告警间隔/IM 改完必须即时生效 | `TestG69_18WiringClosure` · `TestG69_18NoZombieSettingsFields`（AST）· `test_g69_wiring_gaps.TestAlertScannerReconfigure` |
@@ -26,13 +26,13 @@
 | S09 | 进度持久化 / 续跑 | `app/engine` | `db/progress_file` + `util/filelock` | 原子写（tmp+replace）+ **跨进程**锁；`shutdown` 后不残留 in_progress | `test_g67_closure.TestShutdownClearsInProgress`（高负载偶发） |
 | S10 | 数据目录解析 | `gcm/__main__.get_data_dir()` | 所有模块 | **唯一来源**；安装版必须读 `%APPDATA%`，不得自拼 `<exe>/data` | `TestG69_18DiagnosticsWiring` · `test_g67_closure.TestExtraHostsUsesRealDataDir` |
 | S11 | Agent 接入面 | `gcm/cli.py` / `mcp_server.py` / `http_api.py` | 外部 agent | 退出码 0/1/2（MCP 未启用=3）；`--json` schema 稳定；MCP 默认只读；HTTP 只绑回环 | `test_g56_mcp*` · `test_g56_contract` · `test_g56_cli_json` · `test_g56_api*` |
-| S12 | 打包 → 发布 | `Git-clone-Max.spec` → PyInstaller | `scripts/publish_release.py` / Release | 版本常量单源；双产物；服务端 sha256 一致；健康检查真启动 | `test_g66_patch.TestPackagingVersionSync` · `scripts/health_check.py`（人工） |
+| S12 | 打包 → 发布 | `Git-clone-Max.spec` → PyInstaller | `scripts/publish_release.py` / Release | 版本常量单源；双产物；服务端 sha256 一致；健康检查真启动；**代理上传 408 时 curl 直连兜底**（token 不进 argv，Rev25.1） | `test_g66_patch.TestPackagingVersionSync` · `test_rev25_publish_fallback` · `scripts/health_check.py`（人工） |
 | S13 | 归档 | `git/archive.py` | 文件系统 | 失败不静默；路径不越界 | `test_g56*` / `test_archive*` |
 | S14 | i18n | `gcm/i18n/zh.py` / `en.py` | `tr()` | 新增 key 必须两边都有；缺失回退中文 | `test_g67_docs_freshness` 相关用例 |
 | S15 | 镜像备援 → git | `app/mirrors.py` · `app/mirror_probe.py` | `git/service.py` 的 clone/fetch | 仅 HTTPS + 无凭据（含全局 `http.*extraHeader`）；探测用 `git ls-remote`（**不能用 HTTP HEAD**）；源站永远最后；**origin 永远是源站**（镜像只记 `gcm.mirror`）；认证头 URL 作用域；更新回退先探测、`retries=0` | `test_g58_mirror_failover`（43，含真实 git E2E） |
 | S16 | 主题 token → QSS/自绘控件 | `ui/theme.py` | 全部 UI | 语义色 `on_accent`/`border_strong`/`success`；文本 ≥4.5、边界 ≥3；自绘控件取 `current_palette()` | `test_g70_ui_upgrade.TestSemanticContrast/TestQssContract` · `test_g46_theme` |
 | S17 | 进度数据 → delegate | `ui/progress_table.py` | `ProgressDelegate` | engine index 经列 0 `UserRole+1` 反查；进度：engine 100ms 心跳 + UI 250ms 窗口（progress 通道当前无生产者，见 known-issues Rev25）；detail 300ms 合批、逐行 `setData`（每窗 ≤ 并发数）；0 个子控件；结果回灌实测 p95 12.2ms / over_100ms 0（`evidence/rev25-bench-result-flush.json`） | `test_g70_ui_upgrade.TestProgressDelegate` · `test_progress_ui` · `test_g69_regressions.TestProgressRowsMatchRepoWhileSorting` · `scripts/bench_result_flush.py` |
-| S18 | 窗口尺寸 → 布局 | `ui/layout.py` | `MainWindow` / 8 个对话框 | 逻辑像素断点；按 `availableGeometry` 夹取；Compact 折叠；对话框 90%×85% | `test_g70_ui_upgrade.TestLayoutBreakpoints` |
+| S18 | 窗口尺寸 → 布局 | `ui/layout.py` | `MainWindow` / 8 个对话框 | 逻辑像素断点；按 `availableGeometry` 夹取；Compact 折叠；对话框 90%×85%；**折叠阈值计入快捷填充行 + 紧凑档余量，常见尺寸结果表 ≥7 行**（Rev25.1） | `test_g70_ui_upgrade.TestLayoutBreakpoints` · `test_rev25_layout_matrix.TestLayoutMatrix.test_results_floor_realistic_fixture` |
 | S19 | HTTP 分页 → SQLite | `http_api.py` | `db/repo_db.list_repos_page` | `limit` 1..5000、`offset≥0`；`total/truncated`；只读连接跳过建表/迁移；错误不回显路径 | `test_g70_ui_upgrade.TestRepoDbPaging/TestReadonlyDatabase/TestHttpApiPaging` · `test_g56_api*` |
 | S20 | 引擎 → EventBus → SSE | `app/engine.py` | `app/event_bus.py` · `http_api._stream_events` | 发布不阻塞/不抛；有界缓冲 + 回放 + 类型过滤；出站打码；慢订阅者丢最旧并计数；SSE 心跳/断开清理 | `test_g71_event_stream.TestEventBus/TestSseEndpoint/TestEnginePublishesEvents` |
 | S21 | 错误分类 → 重试/UI | `app/errors.classify_error` | `app/retry_queue.py` · `ui/failure_panel.py` · `ui/retry_panel.py` | 唯一判据：429/5xx 可重试；401/403/404/磁盘满/平台限制不可；三段式文案 | `test_g71_event_stream.TestErrorModel/TestRetryQueueVisibility` · `test_g52_failure_panel` |

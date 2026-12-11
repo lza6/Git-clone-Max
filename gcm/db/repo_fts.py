@@ -62,9 +62,9 @@ class RepoFtsMixin:
         if not getattr(self, "_fts_ready", False):
             return 0
         try:
-            with self._lock:
+            from .txn import write_txn
+            with self._lock, write_txn(self):
                 self._conn.execute("INSERT INTO repo_fts(repo_fts) VALUES('rebuild')")
-                self._conn.commit()
                 row = self._conn.execute("SELECT count(*) FROM repo_fts").fetchone()
                 return int(row[0]) if row else 0
         except Exception as e:      # noqa: BLE001 —— 索引坏掉不该影响主功能

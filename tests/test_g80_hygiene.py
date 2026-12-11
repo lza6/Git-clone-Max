@@ -152,7 +152,10 @@ GCM = ROOT / "gcm"
 #   ⑧ cli 编目导出失败 +1：目录不可写/库损坏给一行提示而非甩栈（R2 NIT-4）；
 #   ⑨ queue_scheduler `_parse_ts` +1：last_run_at 兼容秒/分精度解析
 #   （补跑/已跑判定共用，解析失败按宽限已做上界的宽容路径处理）。
-BASELINE_EXCEPT = 823
+# - Rev25.1 +3（except 826 / pass-only 不变）：诊断与测速"线程启动失败"
+#   各一个恢复分支（必须有：起线程失败不能让按钮永久灰），以及诊断完成槽的恢复
+#   分支；三者都有可观测出口（日志/事件），不是裸吞。
+BASELINE_EXCEPT = 826
 BASELINE_PASS_ONLY = 286
 
 

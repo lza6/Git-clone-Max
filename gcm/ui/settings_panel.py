@@ -427,7 +427,18 @@ class SettingsPanel(QWidget):
                 # 窗口/信号对象已销毁（关闭时仍在探测）：不能让忙碌标志永久卡住。
                 owner._mirror_probe_busy = False
 
-        threading.Thread(target=_run, daemon=True, name="gcm-mirror-probe").start()
+        try:
+            threading.Thread(target=_run, daemon=True, name="gcm-mirror-probe").start()
+        except Exception as e:  # noqa: BLE001 —— 起线程失败必须恢复按钮/标志
+            from .busy import _restore_buttons
+            owner._mirror_probe_busy = False
+            _restore_buttons(owner, getattr(self, "_mirror_probe_saved", {}))
+            self._mirror_probe_saved = {}
+            try:
+                owner._emit_log(_mw._fmt_dt(), LogLevel.WARN,
+                                tr("测速线程启动失败：{e}").format(e=e))
+            except Exception:
+                pass
 
     def _on_mirror_probe_done(self, results, sample: str) -> None:
         """测速结束（GUI 线程）：把可用镜像按延迟写回输入框并留日志。"""
@@ -714,6 +725,9 @@ class SettingsPanel(QWidget):
         现一并接上：体检结果进对话框，可外发文本由 `copy_paste_report` 生成。
         """
         from .busy import _set_buttons_enabled
+        if getattr(self, "_diag_inflight", False):
+            return  # 防重入：菜单/快捷键等其他入口不得起第二次诊断
+        self._diag_inflight = True
         self._diag_saved = _set_buttons_enabled(self.owner, ("btn_diag",), False)
         import threading
 
@@ -740,7 +754,18 @@ class SettingsPanel(QWidget):
                 self.owner.diag_finished.emit(title, "\n".join(lines), copy_text)
             except Exception:
                 pass
-        threading.Thread(target=_run, daemon=True).start()
+        try:
+            threading.Thread(target=_run, daemon=True).start()
+        except Exception as e:  # noqa: BLE001 —— 起线程失败必须恢复按钮，不能永久灰
+            from .busy import _restore_buttons
+            _restore_buttons(self.owner, self._diag_saved)
+            self._diag_saved = {}
+            self._diag_inflight = False
+            try:
+                self.owner._emit_log(_mw._fmt_dt(), LogLevel.WARN,
+                                     tr("诊断线程启动失败：{e}").format(e=e))
+            except Exception:
+                pass
 
     def _save_theme(self, index):
         """G05-1 保存主题选择并即时应用到主窗口。"""

@@ -66,3 +66,10 @@
   - 版本：3 条 changelog 碎片聚合 → 9.27.0（15 载体）；PyInstaller 重建 → 便携 zip → winget 清单按新产物重生成（sha abe6a33a…）。
   - 独立审查：reviewer 首轮 **Request Changes** —— P1 测试依赖宿主机深浅色（非 Windows/offscreen 三平台 CI 必红）、P2 布局高度阈值字体回退风险、若干 P3（known-issues 措辞、架构行数贴容差、写而不读标志、未来枚举预留分支、docstring 误导）→ 全部收口：测试注入全部探测输入并断言精确值、阈值降 30/26、边界登记、行数改实测；最终快集 **2514 · 0F · 0E · skip6 · 82%**。
   - 发布：commit `45c6b7f` → tag `v9.27.0` → push（main push CI `48722817858` success：e2e/fast/slow/perf + 三平台 test 全绿）→ Release 已发（上架 exe 43,943,515B / zip 84,222,255B；body sha `abe6a33a…`/`3ddc2110…`）→ 独立下载 sha 一致 + 下载 exe 冒烟 `started_ok=true smoke 2805ms`。上传两轮先遇代理链路 408/900s 超时，改 `curl --noproxy '*'` 直连 201 成功（待办：发布脚本直达兜底）。
+
+- **2026-12-11 · Rev25.1 处刑修复（9.27.1）：四轨补齐 + 5vj 高危项**
+  - 修复：FTS 首启降级（v0/v6）、keyring 按字段分槽、三 mixin write_txn + `in_transaction` 语义、发布上传直连兜底、1280×800 结果行 3→9（折叠阈值计入快捷填充行）、截图夹具稳定并重定 40 张基线。
+  - 四轨：UI 真点击 17 项 PASS；真实调用 CLI/MCP/HTTP-SSE + MCP 三跳 PASS；dist exe 真克隆/二次更新/真下载 15.6MB MSI 签名/GUI 真窗口 START-EXIT PASS；四域复审本地 claude -p 运行中。
+  - 门禁：快集 2525/0F/0E/skip6/82%；全量 2654 OK(skip4) 618s；health 9.27.1 smoke 3324ms；像素 verify 0。
+  - 复审闭环（两域，独立模型）：UI 域首轮「不通过」（默认 1240×840 仅 3 行、截图终态行有进度条、守卫缺样本、注释失实）→ 120px 余量改无条件、守卫补 (1240,840)/(1440,900)、删进度覆写；核心域 CONDITIONAL PASS（R1 兜底后再走坏代理、R2 提交权越界、R3 v9 失败零覆盖、R4 旧 keyring 槽 proxy 误当 token）→ 全部修复，修复轮复审判 **PASS**。另收窄 FTS 降级判据、删零调用 `_decrypt_or_keep`。
+  - 终轮：快集 **2529 · 0F · 0E · skip6 · 81%**（`evidence/rev251-fast5.log`）；全量 discover 与打包见下。

@@ -15,6 +15,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from ..i18n import tr
 from ..util.filelock import cross_process_lock
 from .validators import normalize_settings
 
@@ -166,7 +167,25 @@ def migrate_data_dir(src, dst) -> tuple[bool, str]:
         return False, str(e)
 
 
-def _encrypt_token(plain: str) -> str:
+def _keyring_user(field: str) -> str:
+    """keyring 槽名：token 沿用旧槽（兼容历史数据），其余字段各自独立。
+
+    Rev25：原实现所有加密字段共用 `github_token` 一个槽，后写覆盖先写
+    （proxy 在最后 → token/host_tokens/webhook/IM 全被解成代理串，跨 host 串台）。
+    """
+    return "github_token" if field == "token" else f"settings.{field}"
+
+
+_PROXY_SCHEMES = ("http://", "https://", "socks4://", "socks5://", "socks5h://")
+
+
+def _looks_like_proxy(value: str) -> bool:
+    """旧版单槽里最后写入的字段是 proxy；用它把代理串和 token 区分开。"""
+    v = (value or "").strip().lower()
+    return v.startswith(_PROXY_SCHEMES)
+
+
+def _encrypt_token(plain: str, field: str = "token") -> str:
     """加密 token 字符串；返回带前缀的密文。空输入原样返回。"""
     if not plain:
         return ""
@@ -184,7 +203,7 @@ def _encrypt_token(plain: str) -> str:
         if backend == "keyring":
             import keyring
             try:
-                keyring.set_password("Git-clone-Max", "github_token", plain)
+                keyring.set_password("Git-clone-Max", _keyring_user(field), plain)
                 return _ENC_PREFIX + "keyring"
             except Exception:
                 pass
@@ -197,7 +216,7 @@ def _encrypt_token(plain: str) -> str:
         return _MASK_PREFIX + "*" * min(len(plain), 12)
 
 
-def _decrypt_token(enc: str) -> str:
+def _decrypt_token(enc: str, field: str = "token") -> str:
     """解密 token；非加密值/解密失败返回空串。"""
     if not enc:
         return ""
@@ -219,7 +238,8 @@ def _decrypt_token(enc: str) -> str:
             if backend == "keyring" and data == "keyring":
                 import keyring
                 try:
-                    return keyring.get_password("Git-clone-Max", "github_token") or ""
+                    return keyring.get_password(
+                        "Git-clone-Max", _keyring_user(field)) or ""
                 except Exception:
                     return ""
             if backend == "xorfixed":
@@ -229,26 +249,6 @@ def _decrypt_token(enc: str) -> str:
     except Exception:
         pass
     return ""
-
-
-def _decrypt_or_keep(value: str) -> str:
-    """解密「可能已加密」的值；**未加密的历史明文原样保留**。
-
-    G58-3：`_decrypt_token` 对任何非 `enc:` 前缀的值一律返回空串 —— 对 token 是
-    有意为之（避免把损坏密文当成可用凭据），但对**后来才加密的字段**（如 proxy）
-    会造成**静默数据丢失**：老用户 settings.json 里的明文代理串在升级后会被读成
-    空，代理设置凭空消失且无任何提示。
-
-    这里区分三种情况：
-      - `enc:` 前缀 → 真解密（失败返回空，与 token 一致）；
-      - `mask:` 前缀 → 掩码不可逆 → 空；
-      - 其它      → 视为历史明文，**原样保留**（升级不丢配置）。
-    """
-    if not value:
-        return ""
-    if value.startswith(_ENC_PREFIX) or value.startswith(_MASK_PREFIX):
-        return _decrypt_token(value)
-    return value
 
 
 def crypto_warning() -> str:
@@ -411,7 +411,7 @@ class SettingsStore:
 
         与 `_decrypt_token` 的差别只在记账，不改语义（掩码/损坏仍返回空串）。
         """
-        out = _decrypt_token(raw)
+        out = _decrypt_token(raw, field)
         if out or not raw:
             # B6（复审 7.1 P2-1）：解密成功 = 该字段已被用户修复或本来就好 ——
             # 陈旧记账必须清掉，否则「解不开过→修好→再清空」时旧密文被复活。
@@ -452,6 +452,11 @@ class SettingsStore:
             s = Settings(**merged)
             # G06-1：token 读回解密（掩码/损坏 → 空串，不崩）
             s.token = self._decrypt_tracked("token", s.token)
+            # Rev25 兼容：旧版所有字段共用一个 keyring 槽、proxy 最后写，
+            # 于是旧槽里的「token」其实是代理串。迁回 proxy，token 置空待重填。
+            _legacy_proxy = ""
+            if _looks_like_proxy(s.token):
+                _legacy_proxy, s.token = s.token.strip(), ""
             # G38-1：host_tokens 逐条目解密（损坏条目→空，不崩）
             ht = getattr(s, "host_tokens", None) or {}
             if isinstance(ht, dict):
@@ -476,6 +481,12 @@ class SettingsStore:
                 s.proxy = _raw_proxy      # 历史明文原样保留
             else:
                 s.proxy = ""              # 密文解不开：空值 + 已记账，save 保回
+            if not s.proxy and _legacy_proxy:
+                s.proxy = _legacy_proxy
+                self._undecryptable.pop("proxy", None)
+                from ..app.applog import warn as _warn
+                _warn(tr("检测到旧版 keyring 单槽中的代理串，已迁移到代理设置；"
+                         "token 槽已清空，如需 GitHub 令牌请重新填写"))
             # G80-B5：声明期取值校验（越界纠正，不抛异常，兼容旧配置脏值）。
             # 放在**读回的最后一步**：无论来自 UI、手改 JSON 还是旧版本，都过同一道闸。
             corrected = normalize_settings(s)
@@ -550,24 +561,27 @@ class SettingsStore:
         payload = asdict(s)
         # G06-1：token 落盘前加密（绝不明文）
         if payload.get("token"):
-            payload["token"] = _encrypt_token(payload["token"])
+            payload["token"] = _encrypt_token(payload["token"], "token")
         # G38-1：host_tokens 逐条目加密（杜绝任一 host 凭据明文落盘）
         ht = payload.get("host_tokens") or {}
         if isinstance(ht, dict):
-            ht = {str(k): _encrypt_token(str(v)) for k, v in ht.items() if str(k)}
+            ht = {str(k): _encrypt_token(str(v), f"host_tokens.{k}")
+                  for k, v in ht.items() if str(k)}
             payload["host_tokens"] = ht
         # G49-7：Webhook token 与主 token 同策略加密落盘
         if payload.get("notify_webhook_token"):
-            payload["notify_webhook_token"] = _encrypt_token(payload["notify_webhook_token"])
+            payload["notify_webhook_token"] = _encrypt_token(
+                payload["notify_webhook_token"], "notify_webhook_token")
         # G59-7：企业 IM webhook token 同策略加密落盘
         if payload.get("alert_im_token"):
-            payload["alert_im_token"] = _encrypt_token(payload["alert_im_token"])
+            payload["alert_im_token"] = _encrypt_token(
+                payload["alert_im_token"], "alert_im_token")
         # G58-3：HTTP 代理串可能内嵌 `user:pass@` —— 与 token 同策略加密落盘。
         # 原实现直接 `asdict` 落盘 → 代理口令**明文**留在 settings.json，
         # 与「凭据绝不明文落盘」的项目红线冲突（token/host_tokens/webhook/IM
         # 都已加密，唯独 proxy 漏了）。
         if payload.get("proxy"):
-            payload["proxy"] = _encrypt_token(payload["proxy"])
+            payload["proxy"] = _encrypt_token(payload["proxy"], "proxy")
         # G84-8：**解密失败的密文必须原样保回**（本函数末尾之前的最后一步，
         # 因为上面各步会对值做 `_encrypt_token`，而它不幂等 —— 对已是密文的值
         # 再加密一次就彻底废了）。触发场景：换机器/系统密钥变更/DPAPI 后端缺失

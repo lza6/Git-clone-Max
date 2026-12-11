@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-26T03:43:54",
+  "generated_at": "2026-12-11T17:18:37",
   "root": "<repo>",
   "ok": true,
   "segments": [
@@ -19,16 +19,16 @@
       "ok": true,
       "tool_count": 5,
       "expected": "exit 0；initialize 有响应；tools/list 至少 5 个只读工具（7 个含 --allow-mutate 的写工具）",
-      "stdout_tail": ": true, \"openWorldHint\": false}, \"description\": \"读取全局统计概览（仓库数/同步次数/成功失败，只读）\", \"inputSchema\": {\"type\": \"object\", \"properties\": {}}}, {\"name\": \"job_status\", \"annotations\": {\"readOnlyHint\": true, \"destructiveHint\": false, \"idempotentHint\": true, \"openWorldHint\": false}, \"description\": \"查询 clone_batch(async=true) 启动作业的进度/结果（只读）。未完成时 finished=false；完成后 result 与同步版返回同形。\", \"inputSchema\": {\"type\": \"object\", \"properties\": {\"job_id\": {\"type\": \"string\", \"description\": \"作业 ID\"}}, \"required\": [\"job_id\"]}}]}}",
+      "stdout_tail": "ost\": {\"type\": \"object\"}}, \"required\": [\"total_repos\", \"total_syncs\", \"success_syncs\", \"failed_syncs\"]}}, \"required\": [\"status\"]}}, {\"name\": \"job_status\", \"annotations\": {\"readOnlyHint\": true, \"destructiveHint\": false, \"idempotentHint\": true, \"openWorldHint\": false}, \"description\": \"查询 clone_batch(async=true) 启动作业的进度/结果（只读）。未完成时 finished=false；完成后 result 与同步版返回同形。\", \"inputSchema\": {\"type\": \"object\", \"properties\": {\"job_id\": {\"type\": \"string\", \"description\": \"作业 ID\"}}, \"required\": [\"job_id\"]}}]}}",
       "stderr_tail": ""
     },
     {
       "name": "http_sse",
-      "command": "<repo>\\.venv\\Scripts\\python.exe -m gcm --cli --serve 127.0.0.1:62032",
+      "command": "<repo>\\.venv\\Scripts\\python.exe -m gcm --cli --serve 127.0.0.1:64557",
       "exit_code": 1,
       "ok": true,
       "expected": "/version 返回 JSON；/api/events 返回 SSE 帧",
-      "version_tail": "{\"version\": \"9.24.0\", \"readonly\": true}",
+      "version_tail": "{\"version\": \"9.27.0\", \"readonly\": true}",
       "sse_head": "retry: 3000\n\n: connected"
     }
   ]

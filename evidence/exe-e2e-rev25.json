@@ -1,0 +1,62 @@
+{
+  "task": "exe-e2e-rev25",
+  "status": "pass",
+  "exe": "D:\\参考项目\\12-桌面与系统工具\\下载与文件工具\\GitHub仓库下载工具\\GitHub仓库下载工具\\Git-clone-Max\\dist\\Git-clone-Max.exe",
+  "checks": [
+    {
+      "name": "clone_cli_exit_0",
+      "ok": true,
+      "detail": "rc=0"
+    },
+    {
+      "name": "clone_success_action_cloned",
+      "ok": true,
+      "detail": "result={'status': 'success', 'action': 'cloned', 'path': 'C:\\\\Users\\\\Administrator.DESKTOP-EGNE9ND\\\\AppData\\\\Local\\\\Temp\\\\gcm_e2e_c5_571vo\\\\clones\\\\octocat__Hello-World'}"
+    },
+    {
+      "name": "clone_git_dir_exists",
+      "ok": true,
+      "detail": "C:\\Users\\ADMINI~1.DES\\AppData\\Local\\Temp\\gcm_e2e_c5_571vo\\clones\\octocat__Hello-World\\.git"
+    },
+    {
+      "name": "second_run_exit_0",
+      "ok": true,
+      "detail": "rc=0"
+    },
+    {
+      "name": "second_run_updated_or_fetched",
+      "ok": true,
+      "detail": "action=fetched"
+    },
+    {
+      "name": "fetch_release_exit_0",
+      "ok": true,
+      "detail": "rc=0"
+    },
+    {
+      "name": "fetch_release_downloaded",
+      "ok": true,
+      "detail": "files=['gh_2.107.0_windows_amd64.msi']"
+    },
+    {
+      "name": "fetch_release_signature_msi",
+      "ok": true,
+      "detail": "head=d0cf11e0a1b11ae1 size=15630336"
+    },
+    {
+      "name": "gui_starts_and_stays_alive",
+      "ok": true,
+      "detail": "poll=None"
+    },
+    {
+      "name": "gui_exits_without_crash",
+      "ok": true,
+      "detail": "rc=1"
+    },
+    {
+      "name": "gui_created_database",
+      "ok": true,
+      "detail": "C:\\Users\\ADMINI~1.DES\\AppData\\Local\\Temp\\gcm_e2e_c5_571vo\\data\\repos.db"
+    }
+  ]
+}

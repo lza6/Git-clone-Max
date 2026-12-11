@@ -135,7 +135,9 @@ class TestToolsFold(unittest.TestCase):
     def test_tall_window_unfolds_everything(self):
         """高窗口必须恢复成两行（折叠不是常驻状态）。"""
         from PyQt6.QtTest import QTest
-        self.win.resize(1440, 900)
+        # Rev25：折叠阈值含快捷填充行 + 展开态余量（约 954），M/L 档 900 高也折叠；
+        # 用 1000 高验证展开态（此时结果表约 9 行）。
+        self.win.resize(1440, 1000)
         QTest.qWait(600)
         self.assertFalse(getattr(self.win, "_tools_folded", True),
                          "标准窗口不应折叠")
@@ -152,7 +154,7 @@ class TestToolsFold(unittest.TestCase):
             QTest.qWait(700)
             self.assertEqual(self._unclipped(_ALWAYS_VISIBLE), [],
                              "折叠态下常驻控件被裁")
-            self.win.resize(1440, 900)
+            self.win.resize(1440, 1000)
             QTest.qWait(700)
             self.assertEqual(self._unclipped(_FOLDABLE), [],
                              "展开态下工具行被裁（折叠改了 minimumHeight 没还原？）")
@@ -165,12 +167,12 @@ class TestToolsFold(unittest.TestCase):
         阈值判定（不折叠），工具行又被裁。这里锁死「字号变化会重新判定」。
         """
         from PyQt6.QtTest import QTest
-        # Rev14 F1 重测阈值：1.0 → 720，1.6 → 760。取 740 这个高度跨越两个阈值 ——
-        # 字号 1.0 放得下（不折叠），字号 1.6 放不下（必须折叠）。
-        self.win.resize(1020, 820)
+        # Rev25 复测：阈值含快捷填充行与结果表保底（1.0 → 952，1.6 → 992）。
+        # 取 970 这个高度跨越两个阈值：字号 1.0 放得下（不折叠），1.6 放不下（必须折叠）。
+        self.win.resize(1020, 970)
         QTest.qWait(700)
         self.assertFalse(getattr(self.win, "_tools_folded", True),
-                         "前提：字号 1.0 时 820 高应放得下、不折叠")
+                         "前提：字号 1.0 时 970 高应放得下、不折叠")
 
         self.win.settings.font_scale = 1.6
         self.win._apply_font_scale()

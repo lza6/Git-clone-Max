@@ -94,8 +94,14 @@ def _migrate(conn):
             conn.execute(
                 "ALTER TABLE sync_history ADD COLUMN stage_json TEXT DEFAULT ''")
     if v < 8:  # v8：全文索引虚表（C4-1）；FTS5/trigram 不可用时由调用方降级为 LIKE
+        # Rev25：先把 v7 进度固化并提交，再尝试 v8。否则新库/旧升级库在 FTS
+        # 建表失败回滚后 user_version 会退回 0/6，`v_now == 7` 的降级判据永不成立
+        # → 应用每次启动都撞同一异常、只能删库。u=7 之后失败即精确指向 v8。
+        conn.execute("PRAGMA user_version=7")
+        conn.commit()
         migrate_to_v8(conn)
         conn.execute("PRAGMA user_version=8")
+        conn.commit()
     if v < 9:  # v9：调度账本 scheduled_runs（B1），只新增表（实现在 queue_db.py）
         migrate_to_v9(conn)
     if v < _SCHEMA_VERSION:
@@ -151,7 +157,12 @@ class Database(BackupMixin, SshKeyMixin, SearchMixin, RepoProfileMixin,
                     # 停在 8 = 挂在 v9（或更后）→ 必须上抛；在 8 之前的其它步骤
                     # 失败同样上抛（半迁移不得被固化）。
                     v_now = self._conn.execute("PRAGMA user_version").fetchone()[0]
-                    if v_now == 7:  # v8 前置版本：只有 FTS 这一步允许降级
+                    # 只有「FTS 模块/分词器缺失」才允许降级；锁冲突、磁盘满等
+                    # 是暂时性故障，降级会把 user_version 永久推到 9，之后再也
+                    # 不会重试建表 —— 一次并发写锁就永久丢掉全文搜索。
+                    _missing = ("no such module" in str(e)
+                                or "no such tokenizer" in str(e))
+                    if v_now == 7 and _missing:  # v8 前置版本：只有 FTS 这一步允许降级
                         self._fts_ready = False
                         from ..app.applog import warn as _warn
                         _warn(f"FTS5/trigram 不可用，全文搜索降级为 LIKE：{e}")
@@ -162,7 +173,7 @@ class Database(BackupMixin, SshKeyMixin, SearchMixin, RepoProfileMixin,
                         _migrate(self._conn)
                     else:
                         raise
-        if not hasattr(self, "_fts_ready"):
+        if "_fts_ready" not in self.__dict__:
             self._fts_ready = not readonly
         # G80-B7-3：同步队列读写（S1）
         self.queue = QueueStore(self._conn, self._lock)
@@ -179,11 +190,16 @@ class Database(BackupMixin, SshKeyMixin, SearchMixin, RepoProfileMixin,
 
     # ------------------------------------------------------------------ 写
     def _begin_immediate(self):
-        """G22-3：写事务显式 BEGIN IMMEDIATE，避免 WAL 下共享锁升级死锁。"""
-        try:
-            self._conn.execute("BEGIN IMMEDIATE")
-        except sqlite3.OperationalError:
-            pass  # 已在事务中（例如隐式开启）：沿用原语义
+        """G22-3：写事务显式 BEGIN IMMEDIATE，避免 WAL 下共享锁升级死锁。
+
+        Rev25：用 `in_transaction` 判断而不是吞 `OperationalError`——锁超时/
+        只读库等真错误必须原样上抛；此前的 `except ... pass` 会把「事务已悬挂」
+        伪装成「已在事务中」。提交权由开启者持有：`write_txn` 只在它自己
+        BEGIN 成功时 commit，碰到外层事务不越权提交。
+        """
+        if self._conn.in_transaction:
+            return
+        self._conn.execute("BEGIN IMMEDIATE")
 
     @staticmethod
     def _strip_url_creds(url: str) -> str:

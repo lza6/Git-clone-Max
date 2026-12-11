@@ -72,7 +72,8 @@ class HistoryPruneMixin:
                        min(MAX_RETENTION_DAYS, int(retention_days)))
         except (TypeError, ValueError):
             days = DEFAULT_RETENTION_DAYS
-        with self._lock:
+        from .txn import write_txn
+        with self._lock, write_txn(self):
             cur = self._conn.execute(
                 """
                 DELETE FROM sync_history WHERE id NOT IN (
@@ -84,6 +85,5 @@ class HistoryPruneMixin:
                 """,
                 (PER_REPO_KEEP, f"-{days} days"),
             )
-            self._conn.commit()
-            self._prune_counter = 0
-            return cur.rowcount
+        self._prune_counter = 0
+        return cur.rowcount

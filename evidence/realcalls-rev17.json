@@ -4,7 +4,7 @@
     {
       "name": "initialize handshake",
       "ok": true,
-      "detail": "v9.22.0"
+      "detail": "v9.27.0"
     },
     {
       "name": "tools >= 7 (含 job_status/job_cancel)",
@@ -14,7 +14,7 @@
     {
       "name": "resources 4 个（含 gcm://history）",
       "ok": true,
-      "detail": "['gcm://history', 'gcm://report/markdown', 'gcm://repos', 'gcm://status']"
+      "detail": "['gcm://catalog', 'gcm://history', 'gcm://report/markdown', 'gcm://repos', 'gcm://status']"
     },
     {
       "name": "gcm://history 合法 JSON 且空库 count=0",
@@ -29,7 +29,7 @@
     {
       "name": "clone_batch(dry_run) 带 preview_id（32 hex）",
       "ok": true,
-      "detail": "aff28903…"
+      "detail": "4612734a…"
     },
     {
       "name": "plan.counts 齐全",
