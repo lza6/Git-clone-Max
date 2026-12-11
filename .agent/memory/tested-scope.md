@@ -490,4 +490,12 @@ EPIPE 还是 ECONNRESET 是 OS 内核时序决定的，同一平台都会变。�
   失败永久固化为降级版本。删掉无调用点的 `_decrypt_or_keep`。
 - 坑：复审输出被后台超时杀掉过一次（文件 0 字节）——长 prompt 用 `run_in_background` + 30min 以上超时，
   完成判据是输出文件非空且含 Verdict，不是进程还在。
+- 终轮门禁：快集 **2529 · 0F · 0E · skip6 · 81%**（`rev251-fast5.log`）；全量 **2658 OK(skip4)**
+  591s（`rev251-discover2.log`）；ruff 0 / mypy 162 Success / DRIFT 0 / I18N OK。
+- 发布：commit `0d21097` → tag `v9.27.1` → Release `478324428`；exe 43,957,751B
+  sha `bee7a15f…`、zip 84,246,077B sha `d60bb766…`；API `asset.digest` 与本地一致；
+  断点续传独立下载 exe 后 sha 一致，下载产物 health smoke 1803ms。
+- E2E 网络坑：10808 代理对 `objects.githubusercontent.com` 大文件持续截断
+  （10.4MB / 12.9MB），产品正确 rc=1 并保留 `.part`；E2E 对 GitHub 域设 `NO_PROXY`
+  直连完成 15.6MB，并把“只认非 `.part` 文件”写进验收脚本。
 
