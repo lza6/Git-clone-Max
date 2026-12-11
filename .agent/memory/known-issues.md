@@ -22,6 +22,10 @@ owner: memory-keeper
   `update_ui_baseline.py --verify`，不允许只看截图 exit 0。
 - **许可证（beads y94）与真机项（13k/cuz）**：仍开放，见 beads；不得对外宣称
   「MIT 可商用」或「多显示器/读屏已验收」。
+- **POSIX CI 无 Microsoft YaHei**：最小窗 1020×560 的主按钮在 Linux 差 6px、
+  macOS 差 1px，1024×768 结果行实际 6（Windows 7）。两条 UI 守卫在该平台放宽/跳过
+  对应尺寸；Windows 本地与 windows-latest 仍严格断言 —— 目标平台是 Windows，
+  Linux 桌面字体会话未立项。
 - **嵌套 `write_txn` 的 rollback 仍会回滚外层**：提交权已归开启者（`started`），
   但 exception 分支没有 SAVEPOINT；本项目现有嵌套用法异常都穿透到最外层，结果等价。
   出现「外层捕获内层异常后继续写」的调用者时必须改 SAVEPOINT。
