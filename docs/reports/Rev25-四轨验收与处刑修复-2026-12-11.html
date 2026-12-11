@@ -130,7 +130,7 @@
   <tr><td>全量</td><td><code>unittest discover -s tests</code></td><td>Ran 2658 · OK (skipped=4) · 591s（<code>evidence/rev251-discover2.log</code>）</td></tr>
   <tr><td>像素基线</td><td><code>update_ui_baseline.py --verify</code></td><td>40 张 exit 0</td></tr>
   <tr><td>产物</td><td>PyInstaller → portable zip → winget → <code>health_check --json</code></td><td>exe 43,957,751B（sha <code>bee7a15f…</code>）· zip 84,246,077B · <code>started_ok=true</code> · smoke 2806ms</td></tr>
-  <tr><td>发布</td><td>commit → push → tag → Release → 独立下载 sha 比对</td><td>GATE_RELEASE</td></tr>
+  <tr><td>发布</td><td>commit <code>0d21097</code> → push → tag <code>v9.27.1</code> → Release <code>478324428</code> → 独立下载 sha 比对</td><td>两资产已发布；下载 exe sha <code>bee7a15f…</code> 与本地一致，下载产物 smoke 1803ms；zip 服务端 digest 与本地一致</td></tr>
 </table>
 
 <h2>五、这轮踩到的坑</h2>

@@ -72,4 +72,5 @@
   - 四轨：UI 真点击 17 项 PASS；真实调用 CLI/MCP/HTTP-SSE + MCP 三跳 PASS；dist exe 真克隆/二次更新/真下载 15.6MB MSI 签名/GUI 真窗口 START-EXIT PASS；四域复审本地 claude -p 运行中。
   - 门禁：快集 2525/0F/0E/skip6/82%；全量 2654 OK(skip4) 618s；health 9.27.1 smoke 3324ms；像素 verify 0。
   - 复审闭环（两域，独立模型）：UI 域首轮「不通过」（默认 1240×840 仅 3 行、截图终态行有进度条、守卫缺样本、注释失实）→ 120px 余量改无条件、守卫补 (1240,840)/(1440,900)、删进度覆写；核心域 CONDITIONAL PASS（R1 兜底后再走坏代理、R2 提交权越界、R3 v9 失败零覆盖、R4 旧 keyring 槽 proxy 误当 token）→ 全部修复，修复轮复审判 **PASS**。另收窄 FTS 降级判据、删零调用 `_decrypt_or_keep`。
-  - 终轮：快集 **2529 · 0F · 0E · skip6 · 81%**（`evidence/rev251-fast5.log`）；全量 discover 与打包见下。
+  - 终轮：快集 **2529 · 0F · 0E · skip6 · 81%**（`evidence/rev251-fast5.log`）；全量 discover **2658 OK (skip4)** 591s（`evidence/rev251-discover2.log`）；ruff/mypy/DRIFT/i18n 全绿。
+  - 发布：commit `0d21097` → tag `v9.27.1` → push → Release id `478324428`（exe 43,957,751B / zip 84,246,077B；服务端 digest 与本地 sha 一致）→ 独立断点续传下载 exe sha 一致，下载产物 smoke 1803ms（`evidence/v9271-health-release.json`）。
