@@ -75,7 +75,7 @@
 <table>
   <tr><th>能力</th><th>落点</th><th>证据</th></tr>
   <tr><td>auto 主题响应系统高对比</td><td><code>gcm/ui/theme.py</code>：<code>resolve_theme_name(contrast=)</code>、<code>system_contrast_preference</code>；窗口激活重查 + 1s 节流</td><td><code>tests/test_rev25_theme_contrast.py</code>（10 例）</td></tr>
-  <tr><td>响应式几何矩阵 / 折叠倒挂修复</td><td>XS/S/M/L 档位；120px 余量<strong>无条件</strong>计入折叠阈值；默认 1240×840 从 3 行回到 9 行</td><td><code>test_rev25_layout_matrix.py</code>（3 例，含 (1240,840)/(1440,900)）</td></tr>
+  <tr><td>响应式几何矩阵 / 折叠倒挂修复</td><td>XS/S/M/L 档位；120px 余量<strong>无条件</strong>计入折叠阈值；默认 1240×840 从 3 行回到 10 行（1024×768 为 7，1280×800 为 9，1440×900 为 12）</td><td><code>test_rev25_layout_matrix.py</code>（3 例，含 (1240,840)/(1440,900)）</td></tr>
   <tr><td>忙态接线</td><td>环境自检 / 诊断包导出 / 镜像测速 / 网络诊断；线程启动失败恢复按钮</td><td><code>test_rev25_busy_wiring.py</code>（4 例）</td></tr>
   <tr><td>5vj 高危三项</td><td>FTS 首次启动可降级；keyring 按字段分槽 + 旧单槽 proxy 迁移；mixin 写事务 rollback；<code>write_txn</code> 记录 <code>started</code></td><td><code>test_rev25_db_hardening.py</code>（10 例）</td></tr>
   <tr><td>发布上传直连兜底</td><td>PyGithub 超时后 <code>curl --noproxy '*'</code> 直连；token 走 <code>--config -</code>；兜底成功后不再走坏代理查资产</td><td><code>test_rev25_publish_fallback.py</code>（4 例）</td></tr>
@@ -99,7 +99,8 @@
   而缩到 1280×800 反而有 10 行。另有三条：截图夹具给 24/24 终态行仍画进度条；守卫样本绕开默认窗口；
   Rev13 注释把「没实现」写成「已实现」。</p>
   <p class="why">修复：阈值无条件 +120；守卫补 (1240,840) 与 (1440,900)；删掉 <code>_progress_values</code> 覆写；
-  注释改写。修复后实测默认窗口 9 行，且随高度单调。</p>
+  注释改写。修复后实测默认窗口 10 行；折叠区间内行数随高度单调（768→7、800→9、840→10、900→12、950→14）。
+  折叠边界仍有取舍：1000 高切到展开态后为 9 行（多出工具行与快捷填充行约 6 行的固定开销），属已登记的已知取舍，不再是“默认窗口最差”的倒挂。</p>
 </div>
 
 <div class="card bad">
