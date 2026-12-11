@@ -65,3 +65,4 @@
   - 验证：ruff 0 / mypy 162 files Success / DRIFT 0 / 快集 **2514 · 0F · 0E · skip6 · 82%** / 全量 discover **2643 OK (skip4)** / 截图 40 张 exit 0 / CLI 契约 exit 2 / E2E PASS / health 热启动 1804ms；证据 `evidence/rev25-*`、`docs/验证记录-20261211.md`。
   - 版本：3 条 changelog 碎片聚合 → 9.27.0（15 载体）；PyInstaller 重建 → 便携 zip → winget 清单按新产物重生成（sha abe6a33a…）。
   - 独立审查：reviewer 首轮 **Request Changes** —— P1 测试依赖宿主机深浅色（非 Windows/offscreen 三平台 CI 必红）、P2 布局高度阈值字体回退风险、若干 P3（known-issues 措辞、架构行数贴容差、写而不读标志、未来枚举预留分支、docstring 误导）→ 全部收口：测试注入全部探测输入并断言精确值、阈值降 30/26、边界登记、行数改实测；最终快集 **2514 · 0F · 0E · skip6 · 82%**。
+  - 发布：commit `45c6b7f` → tag `v9.27.0` → push（main push CI `48722817858` success：e2e/fast/slow/perf + 三平台 test 全绿）→ Release 已发（上架 exe 43,943,515B / zip 84,222,255B；body sha `abe6a33a…`/`3ddc2110…`）→ 独立下载 sha 一致 + 下载 exe 冒烟 `started_ok=true smoke 2805ms`。上传两轮先遇代理链路 408/900s 超时，改 `curl --noproxy '*'` 直连 201 成功（待办：发布脚本直达兜底）。

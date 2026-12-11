@@ -471,3 +471,10 @@ EPIPE 还是 ECONNRESET 是 OS 内核时序决定的，同一平台都会变。�
 - 门禁：ruff 0 · mypy 162 文件 Success · DRIFT 0 · 截图 40 张 exit 0 · CLI 契约 exit 2 + JSON · E2E PASS · health 热启动 1804ms（冷 6810 首解包+杀软）。
 - 坑：①PyQt6 6.11 的 `QAccessibilityHints.contrastPreferenceChanged` 只暴露为 builtin method（无 `.connect`）——只能读属性，动态响应靠窗口激活重查；②`bump_version` 的改后自证会要求 changelog 已有目标版本条目：顺序必须是 `changelog new` → `changelog build --version X` → `bump --write`（先 bump 会回滚）；③except 预算 823 只降不升：新平台探测用 getattr 链、不写 try/except；④新增测试文件必须同步 `_EXPECTED_TEST_FILES` + README/CLAUDE 数字，否则快集红。
 - 版本/打包：3 碎片聚合 9.27.0（15 载体）→ PyInstaller → 便携 zip（488 条目）→ winget 按新产物重生成（exe sha abe6a33a…）。
+- **发布上传坑（2026-12-11 实测，可复用）**：本机发 GitHub Release 资产时，走 127.0.0.1:10808 代理上传
+  `uploads.github.com` 会空闲停滞（约 16 KB/s，`gh release upload` 报 HTTP 408；`publish_release.py`
+  在 900s 内部超时后退出）。处置：`curl -L --noproxy '*' -X POST -H "Authorization: token $(gh auth token)"
+  -H "Content-Type: application/octet-stream" --data-binary @dist/Git-clone-Max.exe
+  "https://uploads.github.com/repos/lza6/Git-clone-Max/releases/<id>/assets?name=Git-clone-Max.exe"`
+  直连 38s/43MB 成功（HTTP 201），zip 47s；随后 `gh api -X PATCH releases/<id> -F draft=false` 正式发布。
+  发布后仍需从 Release 独立下载 + sha256 比对 + 下载产物 health_check（本轮 `v9270-health-release.json` smoke 2805ms）。
