@@ -29,6 +29,13 @@
    曾混入 heredoc 打印）。
 6. **windows 控制台 GBK**：subprocess 显式 `encoding="utf-8"`；PYTHONIOENCODING=utf-8。
 7. **真下载产物不进库**：`release-downloads/` 已 gitignore（模式化 `reports/ui-*` 同理）。
+8. **`.part` 会被误判成“已下载”**：断流时产品返回 rc=1 但留下 `.part`，验收脚本只看
+   `rglob` 文件列表就会假绿。只认非 `.part` 文件，并校验完整字节数/签名。
+9. **Release 资产在代理下会截断**：本机 10808 对 `objects.githubusercontent.com`
+   多次停在 5–13MB。独立复验用 `curl -C -` 循环续传到目标字节数再比 sha256；
+   或先读 Release API `asset.digest` 做服务端比对。E2E 可对 GitHub 域设 `NO_PROXY` 直连。
+10. **复审进程活着 ≠ 复审完成**：后台超时会留下 0 字节输出；完成判据是文件非空且含
+   明确 Verdict，`claude -p` 用 stdin 文件重定向 + 足够超时。
 
 ## 汇总
 
