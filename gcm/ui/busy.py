@@ -7,9 +7,10 @@
 - 一个上下文管理器 `busy(owner, job_id, buttons=(...), cancellable=...)`：
   进入时禁用指定按钮并发布 `job_started`；退出时**无条件**恢复（`finally`），
   失败时发布 `job_finished(result="failed")` 并记日志后再上抛。
-- 只接**明确耗时且当前没有反馈**的入口（诊断包 / 报表导出）；已有的
-  （克隆批次有 `busy` 标志、Star 导入有 `_star_busy`、镜像测速有 `_mirror_probe_busy`）
-  **不重复改造** —— 那属于「为了整齐而动能跑的代码」，回归面不值当。
+- 只接**明确耗时且当前没有反馈**的入口（诊断包 / 报表导出 / 网络诊断 / 环境自检 /
+  诊断包对话框导出）；已有的（克隆批次有 `busy` 标志、Star 导入有 `_star_busy`）不重复改造。
+  Rev25：镜像测速的 `_mirror_probe_busy` 原只防重入、无可见反馈 —— 改走
+  `_set_buttons_enabled` 禁用「测速并排序」，在完成槽恢复。
 - `cancellable` 只做记录（`immediate` / `cooperative` / `non_cancellable`），
   用于 UI 文案与事件负载；真正取消由各入口自己的取消机制负责。
 """

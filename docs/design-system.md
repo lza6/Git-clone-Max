@@ -151,9 +151,14 @@
 ## 8. 主题实现
 
 - 主题状态在 `gcm/ui/theme.py`：`_current_theme` / `_current_accent`；`current_palette()` 是唯一颜色来源。
-- `theme="auto"` 由 `resolve_theme_name()` 解析：Qt `QStyleHints.colorScheme()` → 注册表兜底；
+- `theme="auto"` 由 `resolve_theme_name()` 单点解析：系统高对比（Qt 6.10+
+  `QStyleHints.accessibility().contrastPreference()`）优先映射到 `hc`；否则按
+  `QStyleHints.colorScheme()` → 注册表兜底映射到 `light` / `deep`。
   设置里仍保存 `auto`，不写死成 light/deep。
-- `QStyleHints.colorSchemeChanged` 只在 `auto` 时重刷；手动主题不响应系统变化。
+- `QStyleHints.colorSchemeChanged` 只在 `auto` 时重刷；PyQt6 6.11 的
+  `contrastPreferenceChanged` 以 builtin method 形式暴露、不是 pyqtSignal（不能 connect），
+  故窗口激活（`changeEvent` 的 `ActivationChange`）时重查一次对比度 —— 解析结果与当前主题
+  相同则不重刷。手动主题不响应系统变化。
 - QSS 只由 `qss_build.py` 生成并缓存；不引入 CSS modules / CSS-in-JS / Tailwind。
 
 ## 9. 布局与断点

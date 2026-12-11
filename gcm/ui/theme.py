@@ -161,16 +161,50 @@ def apply_theme(name: str) -> None:
     _current_theme = name if name in PALETTES else "deep"
 
 
-def resolve_theme_name(name: str, *, scheme=None, light_pref=None) -> str:
-    """把 `auto` 解析成 `light` / `deep`；未知或探测不到返回空串（保持现状）。
+def _contrast_is_high(contrast) -> bool:
+    """Qt.ContrastPreference 或字符串形态 → 是否高对比（Qt 目前仅 HighContrast 一个值）。"""
+    name = str(getattr(contrast, "name", contrast) or "").lower()
+    return name == "highcontrast"
 
-    `scheme` / `light_pref` 可注入，便于纯逻辑测试：
+
+def system_contrast_preference(app=None):
+    """读取系统对比度偏好（Qt 6.10+ `QStyleHints.accessibility()`）；拿不到返回 None。
+
+    刻意不写 try/except：except 预算只降不升（test_g80_hygiene）；平台缺失一律
+    走 getattr 探测，探测不到返回 None 即保持现状。
+    """
+    if app is None:
+        from PyQt6.QtWidgets import QApplication
+        app = QApplication.instance()
+    if app is None:
+        return None
+    hints = app.styleHints()
+    getter = getattr(hints, "accessibility", None)
+    acc = getter() if callable(getter) else None
+    reader = getattr(acc, "contrastPreference", None)
+    return reader() if callable(reader) else None
+
+
+def resolve_theme_name(name: str, *, scheme=None, light_pref=None, contrast=None) -> str:
+    """把 `auto` 解析成 `light` / `deep` / `hc`；未知或探测不到返回空串（保持现状）。
+
+    auto 的解析优先级：系统高对比 → `hc`；否则按深浅色 → `light` / `deep`。
+    手动主题（light/deep/nord/hc）原样返回 —— 用户显式选择优先，系统变化不覆盖。
+
+    `scheme` / `light_pref` / `contrast` 可注入，便于纯逻辑测试：
     - `scheme`：Qt `Qt.ColorScheme` 或 "light"/"dark"/"unknown"；
-    - `light_pref`：True/False/None（Windows 注册表兜底）。
+    - `light_pref`：True/False/None（Windows 注册表兜底）；
+    - `contrast`：Qt `Qt.ContrastPreference` 或 "HighContrast"/"NoPreference"。
     """
     text = str(name or "deep")
     if text != "auto":
         return text if text in PALETTES else "deep"
+    if contrast is None and scheme is None and light_pref is None:
+        # 仅在「未注入任何探测输入」时读真实系统偏好；注入 scheme/light_pref 的
+        # 纯逻辑测试保持确定性（否则高对比机器上老测试会随机翻红）。
+        contrast = system_contrast_preference()
+    if _contrast_is_high(contrast):
+        return "hc"
     if scheme is None:
         from PyQt6.QtWidgets import QApplication
         app = QApplication.instance()

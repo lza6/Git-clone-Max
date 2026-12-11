@@ -463,3 +463,11 @@ EPIPE 还是 ECONNRESET 是 OS 内核时序决定的，同一平台都会变。�
   代替版本号。②publish_release 的草稿探测回退必须 getattr(repo,'get_releases') 守卫
   （test_publish 桩无此方法）。③Immutable Releases：draft 资产下载 404、/releases/tags
   不见草稿、update_release 需显式 name/message 且发布 PATCH 不带 tag_name。
+
+## 2026-12-11 · Rev25 / v9.27.0（计划落地：主题对比度 / 几何矩阵 / 忙态 / 基准）
+- 快集两次：首跑红 4 模块（预期：改码后未同步 README/CLAUDE/architecture 数字、测试数 238→241、winget 清单待重建）→ 全部同步后 **2514 例 · 0F · 0E · skip6 · 82%**（门禁 81）。
+- 全量 discover：**2643 例 OK（skipped=4）**，423s（`evidence/rev25-discover.log`）。
+- 新增守卫：`test_rev25_theme_contrast`（10）/ `test_rev25_layout_matrix`（2，含隐藏/压扁变异自检）/ `test_rev25_busy_wiring`（4，断言执行中禁用 + 结束后恢复）；`scripts/bench_result_flush.py`（500 条回灌 p95 12.2ms / over_100ms 0）。
+- 门禁：ruff 0 · mypy 162 文件 Success · DRIFT 0 · 截图 40 张 exit 0 · CLI 契约 exit 2 + JSON · E2E PASS · health 热启动 1804ms（冷 6810 首解包+杀软）。
+- 坑：①PyQt6 6.11 的 `QAccessibilityHints.contrastPreferenceChanged` 只暴露为 builtin method（无 `.connect`）——只能读属性，动态响应靠窗口激活重查；②`bump_version` 的改后自证会要求 changelog 已有目标版本条目：顺序必须是 `changelog new` → `changelog build --version X` → `bump --write`（先 bump 会回滚）；③except 预算 823 只降不升：新平台探测用 getattr 链、不写 try/except；④新增测试文件必须同步 `_EXPECTED_TEST_FILES` + README/CLAUDE 数字，否则快集红。
+- 版本/打包：3 碎片聚合 9.27.0（15 载体）→ PyInstaller → 便携 zip（488 条目）→ winget 按新产物重生成（exe sha abe6a33a…）。

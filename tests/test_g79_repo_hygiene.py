@@ -62,6 +62,10 @@ _ROOT_WHITELIST = {
     # 2026-10-31 G81：changelog 碎片目录（发布前累积待发布条目，发版时归档到
     # 其下的 _archive/<版本>/）。与 .claude-plugin 同理：只此一个目录、只放 .md。
     "changelog.d",
+    # 2026-12-11 Rev25：用户要求的活跃计划文档落根级 `计划书/`（涉及跨分辨率/性能/
+    # 设计系统的方案与执行记录）。与历史同名目录的区别：本轮文档有明确归档条件
+    # （真机项关闭后按 plan-doc-audit 归档删除），不是状态源。只放 .md。
+    "计划书",
     # 2026-11-19 批次①：MCP 服务发现清单 server.json（modelcontextprotocol
     # 惯例，版本由 bump_version 载体表同步，守卫 tests/test_mcp_annotations.py）。
     "server.json",
@@ -92,7 +96,7 @@ _OVERSIZED_LIMIT = dev_metrics.OVERSIZED_LIMIT
 
 # 断言基线：测试文件数与主窗行数（`CLAUDE.md` / `README.md` 必须与实测一致）。
 # 这两个数字会随开发变化，改代码时**同步改这里和文档**，守卫才有意义。
-_EXPECTED_TEST_FILES = 238
+_EXPECTED_TEST_FILES = 241
 
 
 def _git_ls_files() -> list[str]:

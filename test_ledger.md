@@ -5,7 +5,7 @@
 > 这边是**跑了证明什么**（接缝 ↔ 用例 ↔ 最后结果）。
 > 只记录本轮真实运行过的结果；引用历史结果必须标日期。
 
-**最后更新**：2026-11-30（v9.26.0：Rev20 新增 S66–S68 感知调度投放、队列时间窗 UI、告警阈值设置）。各接缝的**引入版本**写在下表 S 行的括号里 —— 这里不再堆版本沿革（堆一行会让每次发版都撞版本守卫，且读者也读不出哪条是什么时候加的）。
+**最后更新**：2026-12-11（v9.27.0：Rev20 新增 S66–S68 感知调度投放、队列时间窗 UI、告警阈值设置）。各接缝的**引入版本**写在下表 S 行的括号里 —— 这里不再堆版本沿革（堆一行会让每次发版都撞版本守卫，且读者也读不出哪条是什么时候加的）。
 
 ---
 
@@ -31,7 +31,7 @@
 | S14 | i18n | `gcm/i18n/zh.py` / `en.py` | `tr()` | 新增 key 必须两边都有；缺失回退中文 | `test_g67_docs_freshness` 相关用例 |
 | S15 | 镜像备援 → git | `app/mirrors.py` · `app/mirror_probe.py` | `git/service.py` 的 clone/fetch | 仅 HTTPS + 无凭据（含全局 `http.*extraHeader`）；探测用 `git ls-remote`（**不能用 HTTP HEAD**）；源站永远最后；**origin 永远是源站**（镜像只记 `gcm.mirror`）；认证头 URL 作用域；更新回退先探测、`retries=0` | `test_g58_mirror_failover`（43，含真实 git E2E） |
 | S16 | 主题 token → QSS/自绘控件 | `ui/theme.py` | 全部 UI | 语义色 `on_accent`/`border_strong`/`success`；文本 ≥4.5、边界 ≥3；自绘控件取 `current_palette()` | `test_g70_ui_upgrade.TestSemanticContrast/TestQssContract` · `test_g46_theme` |
-| S17 | 进度数据 → delegate | `ui/progress_table.py` | `ProgressDelegate` | engine index 经列 0 `UserRole+1` 反查；250ms 合批；不逐行 `setData`；0 个子控件 | `test_g70_ui_upgrade.TestProgressDelegate` · `test_progress_ui` · `test_g69_regressions.TestProgressRowsMatchRepoWhileSorting` |
+| S17 | 进度数据 → delegate | `ui/progress_table.py` | `ProgressDelegate` | engine index 经列 0 `UserRole+1` 反查；进度：engine 100ms 心跳 + UI 250ms 窗口（progress 通道当前无生产者，见 known-issues Rev25）；detail 300ms 合批、逐行 `setData`（每窗 ≤ 并发数）；0 个子控件；结果回灌实测 p95 12.2ms / over_100ms 0（`evidence/rev25-bench-result-flush.json`） | `test_g70_ui_upgrade.TestProgressDelegate` · `test_progress_ui` · `test_g69_regressions.TestProgressRowsMatchRepoWhileSorting` · `scripts/bench_result_flush.py` |
 | S18 | 窗口尺寸 → 布局 | `ui/layout.py` | `MainWindow` / 8 个对话框 | 逻辑像素断点；按 `availableGeometry` 夹取；Compact 折叠；对话框 90%×85% | `test_g70_ui_upgrade.TestLayoutBreakpoints` |
 | S19 | HTTP 分页 → SQLite | `http_api.py` | `db/repo_db.list_repos_page` | `limit` 1..5000、`offset≥0`；`total/truncated`；只读连接跳过建表/迁移；错误不回显路径 | `test_g70_ui_upgrade.TestRepoDbPaging/TestReadonlyDatabase/TestHttpApiPaging` · `test_g56_api*` |
 | S20 | 引擎 → EventBus → SSE | `app/engine.py` | `app/event_bus.py` · `http_api._stream_events` | 发布不阻塞/不抛；有界缓冲 + 回放 + 类型过滤；出站打码；慢订阅者丢最旧并计数；SSE 心跳/断开清理 | `test_g71_event_stream.TestEventBus/TestSseEndpoint/TestEnginePublishesEvents` |

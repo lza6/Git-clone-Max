@@ -1112,7 +1112,7 @@ EN = {
     '已导出所选 {n} 个仓库：{path}': 'Exported {n} selected repos: {path}',
     '已忽略 {n} 行无效地址：{list}': 'Ignored {n} invalid URL lines: {list}',
     '已恢复默认设置（token/窗口位置保留）': 'Defaults restored (token/window position kept)',
-    '已按系统深浅色切换主题：{t}': 'Theme switched to follow system light/dark: {t}',
+    '已按系统设置切换主题：{t}': 'Theme switched to follow system settings: {t}',
     '已是最新': 'Up to date',
     '已暂停：不再开始新仓库，在途的会跑完': 'Paused: no new repos start; running ones finish',
     '已检出修复：{name}': 'Checkout repaired: {name}',

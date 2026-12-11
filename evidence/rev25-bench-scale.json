@@ -1,0 +1,22 @@
+[
+  {
+    "repos": 3000,
+    "insert_ms": 7291.0,
+    "list_repos_ms": 16.83,
+    "list_repos_rows": 3000,
+    "list_repos_page50_ms": 0.64,
+    "list_repos_page_total": 3000,
+    "search_like_ms": 6.89,
+    "search_like_hits": 11,
+    "dir_stats_miss_ms": 1.46,
+    "dir_stats_hit_ms": 3.77,
+    "dir_stats_hit_count": 3000,
+    "model_set_rows_ms": 5.41,
+    "table_first_paint_ms": 1.83
+  },
+  {
+    "history_rows": 100000,
+    "prune_ms": 254.4,
+    "prune_deleted": 99800
+  }
+]

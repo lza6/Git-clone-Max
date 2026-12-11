@@ -1,0 +1,46 @@
+{
+  "task": "rev25-baseline",
+  "version": "9.27.0",
+  "date": "2026-12-11",
+  "dev_metrics": {
+    "gcm_py_files": 163,
+    "gcm_lines": 41792,
+    "oversized_modules": 6,
+    "oversized_list": [
+      "gcm/app/engine.py",
+      "gcm/git/service.py",
+      "gcm/i18n/en.py",
+      "gcm/i18n/zh.py",
+      "gcm/ui/main_window.py",
+      "gcm/ui/progress_table.py"
+    ],
+    "functions_over_100_lines": 20
+  },
+  "bench_result_flush": {
+    "rows": 500,
+    "result_p50_ms": 7.181,
+    "result_p95_ms": 12.185,
+    "result_max_ms": 44.619,
+    "result_total_ms": 4079.4,
+    "pump_ms": 67.897,
+    "paint_ms": 32.582,
+    "over_100ms": 0,
+    "evidence": "evidence/rev25-bench-result-flush.json"
+  },
+  "health_check": {
+    "cold": {
+      "started_ok": true,
+      "smoke_ms": 6810,
+      "evidence": "evidence/v9270-health.json"
+    },
+    "warm": {
+      "started_ok": true,
+      "smoke_ms": 1804,
+      "evidence": "evidence/v9270-health2.json"
+    }
+  },
+  "notes": [
+    "冷启动 6810ms 是首次解包 43MB onefile + 杀软扫描；热启动 1804ms 达标（≤3500）。",
+    "结果回灌链路无单次 >100ms 阻塞，P2 优化触发条件未满足，仅落基线数字。"
+  ]
+}

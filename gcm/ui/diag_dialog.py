@@ -85,13 +85,15 @@ class DiagReportDialog(QDialog):
         if not str(path).lower().endswith(".zip"):
             path = str(path) + ".zip"
         try:
-            out = build_diag_bundle(
-                path,
-                data_dir=self._data_dir or Path.cwd(),
-                report_text=self._body,
-                event_bus=self._event_bus,
-                extra_manifest={"exported_at": time.strftime("%Y-%m-%d %H:%M:%S")},
-            )
+            from .busy import busy
+            with busy(self, "diag_bundle_export", buttons=("_btn_export",)):
+                out = build_diag_bundle(
+                    path,
+                    data_dir=self._data_dir or Path.cwd(),
+                    report_text=self._body,
+                    event_bus=self._event_bus,
+                    extra_manifest={"exported_at": time.strftime("%Y-%m-%d %H:%M:%S")},
+                )
         except Exception as exc:  # noqa: BLE001 —— 导出失败必须让用户看到原因
             show_error(self, exc, context=tr("导出诊断包"), title=tr("导出失败"))
             return

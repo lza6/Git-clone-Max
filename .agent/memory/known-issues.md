@@ -1,11 +1,35 @@
 ---
 topic: known-issues
-updated: 2026-11-30
+updated: 2026-12-11
 owner: memory-keeper
 ---
 # 已知问题与边界（known-issues）
 
 > 只记录**真实存在**且尚未解决的问题。修掉一个就删一条。
+
+## Rev25 批次（2026-12-11）
+
+- **U-15 余量：同步重操作仍未线程化（G3/G5/G6/G8）**：文件校验
+  （`update_flow.verify_downloaded_file`）、数据目录迁移（`settings_actions.migrate_data_dir`）、
+  立即清理历史（`settings_panel._clean_g53_history`）、导入仓库元数据（`manage_panel._import_metadata`）
+  都在 GUI 线程同步执行且可能数秒。`busy()` 的可见效果是禁用按钮，无法在同步阻塞前重绘 ——
+  接了也只是名义忙态，故这四条不接。真实修法是各自线程化 + 生命周期收尾（本项目 0xC0000409
+  崩溃史均与线程/销毁时机相关），属独立风险项，需单独立项 + 真机 soak。
+  本轮已接的四条分两类：**异步链路**（网络诊断 / 镜像测速，忙态在等待期间真实可见）；
+  **短同步入口**（环境自检的 `git --version` / 诊断包对话框导出，秒级以内，忙态只是名义反馈）。
+  守卫 `tests/test_rev25_busy_wiring.py`（4 例）。
+- **auto 主题在「深浅色不可解析」时保留当前主题**：非 Windows 且 `colorScheme` 为 Unknown
+  （如 offscreen）、注册表兜底也失败时，`resolve_theme_name("auto")` 返回空串，
+  `_maybe_apply_system_theme` 不重刷。桌面发布以 Windows 为主，可接受；若未来支持 Linux 桌面
+  自动主题，需补一条深浅色来源。
+- **进度百分比通道无生产者（test_ledger S17 描述已按实修正）**：`CloneWorker.progress` 只声明未
+  emit；engine 100ms 心跳与 UI 250ms 合批只在 detail 路径有真实流量。UI 的 progress 250ms 定时器是
+  「每信号重置」，若将来接回生产者会饥饿 —— 届时改为「未激活才启动」（与 detail 一致）。当前不可达。
+- **批次收尾 >100ms 在 GUI 线程**：`prune_history`（10 万行 238ms，`history_prune.py` 自述）+
+  progress.json rotate + FTS rebuild 都在 `_on_worker_done` 同步执行（ADR-001 单写者约束下的既成事实）。
+  结果回灌链路本身已实测无 >100ms 单次阻塞（`evidence/rev25-bench-result-flush.json`：p95 12.2ms /
+  max 44.6ms / over_100ms 0）。若未来要消除收尾卡顿，把 prune/gc/FTS 延后到 idle 单独立项。
+
 > 最后更新：2026-11-01（v9.12.0 / Rev7 C1 批：12 项接线与门禁缺口收口；剩余项见文末「仍然开放」）
 
 ## Rev24 批次（2026-11-30，v9.26.0）

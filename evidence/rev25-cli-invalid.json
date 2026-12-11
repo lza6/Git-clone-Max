@@ -1,0 +1,18 @@
+{
+  "version": "9.27.0",
+  "ok": false,
+  "counts": {
+    "success": 0,
+    "failed": 0,
+    "other": 0,
+    "total": 0
+  },
+  "results": [],
+  "invalid": [
+    {
+      "code": 2,
+      "message": "无有效仓库地址",
+      "redacted": "无有效仓库地址"
+    }
+  ]
+}

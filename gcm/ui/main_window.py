@@ -508,10 +508,12 @@ class MainWindow(QMainWindow):
         try:
             if getattr(self.settings, "theme", "deep") != "auto":
                 return
-            from ..app.system_theme import detect_system_light_theme, map_system_to_theme
-            pref = detect_system_light_theme()
-            target = map_system_to_theme(pref)
-            if target and target in ("light", "deep"):
+            from ..ui import theme as _th
+            # 单点解析：系统高对比 → hc；否则深浅色 → light/deep（与启动路径同源）。
+            # target == ""（非 Windows 且 colorScheme 未知）：保持当前主题不重刷；
+            # 该边界登记于 known-issues Rev25（桌面发布以 Windows 为主）。
+            target = _th.resolve_theme_name("auto")
+            if target in ("light", "deep", "hc") and _th.current_theme() != target:
                 # 不在这里显式 apply：`_themed_qss()` 会解析 auto 并应用一次，
                 # 两处都调会让 `apply_theme` 被调用两次（G36 测试实际抓到）。
                 self.setStyleSheet(self._themed_qss())
@@ -519,7 +521,7 @@ class MainWindow(QMainWindow):
                 self._rehighlight_log()
                 # 保持 settings.theme="auto"：下次启动仍按系统解析，不能写成 light/deep。
                 self._emit_log(_fmt_dt(), LogLevel.INFO,
-                               tr("已按系统深浅色切换主题：{t}").format(t=target))
+                               tr("已按系统设置切换主题：{t}").format(t=target))
         except Exception:
             pass
 
@@ -740,7 +742,7 @@ class MainWindow(QMainWindow):
         self._screen_watchers_wired = True
 
     def _wire_theme_watcher(self) -> None:
-        """监听 Qt 系统配色变化；只有 `theme="auto"` 的窗口需要重刷。"""
+        """监听 Qt 系统配色/对比度变化；只有 `theme="auto"` 的窗口需要重刷。"""
         from PyQt6.QtWidgets import QApplication
         app = QApplication.instance()
         if app is None:
@@ -750,6 +752,20 @@ class MainWindow(QMainWindow):
         if sig is not None:
             sig.connect(self._on_system_color_scheme_changed)
             self._theme_watcher_wired = True
+        # Qt 6.10+ 引入对比度偏好；PyQt6 6.11 绑定未暴露 pyqtSignal，
+        # 用「窗口激活时重查」兜底（见 changeEvent），不轮询。
+        acc = getattr(hints, "accessibility", None)
+        acc = acc() if callable(acc) else None
+        sig = getattr(acc, "contrastPreferenceChanged", None)
+        if callable(getattr(sig, "connect", None)):
+            sig.connect(self._on_system_color_scheme_changed)
+
+    def changeEvent(self, event):
+        """窗口激活变化时重查系统主题；auto 且解析结果变了才重刷（见下）。"""
+        super().changeEvent(event)
+        from PyQt6.QtCore import QEvent
+        if event.type() == QEvent.Type.ActivationChange:
+            self._maybe_apply_system_theme()
 
     def _on_system_color_scheme_changed(self, *_args) -> None:
         """系统深浅色变化：auto 模式重刷；手动主题不动。"""
@@ -1301,10 +1317,12 @@ class MainWindow(QMainWindow):
         else:
             lines.append(f"git：{git_path}")
             try:
-                proc = subprocess.run(
-                    ["git", "--version"],
-                    capture_output=True, text=True, timeout=10,
-                    encoding="utf-8", errors="replace")
+                from .busy import busy
+                with busy(self, "selftest", buttons=("btn_selftest",)):
+                    proc = subprocess.run(
+                        ["git", "--version"],
+                        capture_output=True, text=True, timeout=10,
+                        encoding="utf-8", errors="replace")
                 out = (proc.stdout or "").strip() or (proc.stderr or "").strip()
                 lines.append(tr("版本：{v}").format(v=out or tr("未知")))
             except Exception as e:
@@ -1966,6 +1984,13 @@ class MainWindow(QMainWindow):
         `copy_text`，用户报障时可直接外发。
         """
         # G54-4：跑过一次体检即视为该项完成（清单会实时反映）
+        # Rev25 U-15：诊断触发时禁用按钮（防连点/无反馈），结果回到 GUI 线程后再恢复。
+        _panel = getattr(self, "settings_panel", None)
+        _saved = getattr(_panel, "_diag_saved", None)
+        if _saved:
+            from .busy import _restore_buttons
+            _restore_buttons(self, _saved)
+            _panel._diag_saved = {}
         self._mark_checklist("network")
         if not self._can_show_modal():
             try:

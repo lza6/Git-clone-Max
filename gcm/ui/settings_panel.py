@@ -393,6 +393,9 @@ class SettingsPanel(QWidget):
             return
         sample = "https://github.com/octocat/Hello-World"
         owner._mirror_probe_busy = True
+        from .busy import _set_buttons_enabled
+        self._mirror_probe_saved = _set_buttons_enabled(
+            owner, ("btn_mirror_probe",), False)
         cancel_evt = threading.Event()
         owner._mirror_probe_cancel = cancel_evt
         # G69-21：探测走应用内代理（GCM 的 proxy 不在系统环境变量里）。
@@ -430,6 +433,9 @@ class SettingsPanel(QWidget):
         """测速结束（GUI 线程）：把可用镜像按延迟写回输入框并留日志。"""
         owner = self.owner
         owner._mirror_probe_busy = False
+        from .busy import _restore_buttons
+        _restore_buttons(owner, getattr(self, "_mirror_probe_saved", {}))
+        self._mirror_probe_saved = {}
         if any(str(r.get("error") or "") == "__GLOBAL_AUTH__" for r in (results or [])):
             owner._emit_log(_mw._fmt_dt(), LogLevel.WARN,
                             tr("检测到全局 git 认证头，已跳过镜像测速（避免凭据发给第三方）"))
@@ -707,6 +713,8 @@ class SettingsPanel(QWidget):
         —— 也就是「一键体检」与「复制诊断文本」两个功能实际不存在。
         现一并接上：体检结果进对话框，可外发文本由 `copy_paste_report` 生成。
         """
+        from .busy import _set_buttons_enabled
+        self._diag_saved = _set_buttons_enabled(self.owner, ("btn_diag",), False)
         import threading
 
         def _run():

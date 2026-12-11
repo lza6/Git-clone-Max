@@ -162,3 +162,8 @@ owner: memory-keeper
 | `gcm/app/engine.py` | 预检只认 success、退避接线分类化、去重 normcase | Rev24 | test_rev24_fixes.TestEngineAuditFixes/TestAdaptive 夹具同步 |
 | `gcm/db/repo_db.py` | 导入 write_txn+剥凭据、upsert 刷 last_sync_at（bulk 不刷） | Rev24 | TestDbAuditFixes 3 例 |
 | `gcm/http_api.py` / `cli.py` / `util/oplog.py` | CL 校验(isdigit)、--cli 任意位剥离、prune/oplog/CSV 出口打码 | Rev24 | 裸 socket E2E + cli 顺序用例 |
+| `gcm/ui/theme.py` | `resolve_theme_name(contrast=)` 系统高对比→hc（仅 auto）+ `system_contrast_preference`（getattr 链，无 except） | Rev25 | 改解析规则必跑 test_rev25_theme_contrast + test_r15_auto_theme + test_g46_theme；除预算不可涨 |
+| `gcm/ui/main_window.py` | `_wire_theme_watcher` 连对比度信号（有则连）、`changeEvent` 激活重查、auto 解析单源且同值跳过；`_on_diag_finished` 恢复诊断按钮；selftest git 探测 busy | Rev25 | 行数 3697（drift 守卫）；改主题重刷路径跑 test_rev25_theme_contrast |
+| `gcm/ui/settings_panel.py` | 镜像测速/网络诊断触发禁用按钮（`_set_buttons_enabled`），完成槽恢复（含 GLOBAL_AUTH 早退） | Rev25 | test_rev25_busy_wiring + settings 171 例；行数 764 |
+| `gcm/ui/diag_dialog.py` / `busy.py` | 导出诊断包 busy 包裹；busy 注释同步（镜像测速已改走按钮禁用） | Rev25 | test_rev25_busy_wiring + test_c2_ux |
+| 测试/脚本 | 新增 `test_rev25_theme_contrast`(10) / `test_rev25_layout_matrix`(2) / `test_rev25_busy_wiring`(4) / `scripts/bench_result_flush.py`；测试文件 238→241 | Rev25 | `_EXPECTED_TEST_FILES` 241；README/CLAUDE 已同步 |

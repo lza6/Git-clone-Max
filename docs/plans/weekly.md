@@ -50,3 +50,18 @@
   - 计划文档：`计划书/UIUX与前端架构审查计划-20261126.md` B1–B5 全闭环 → 归档 `docs/archive/plans/20261130/` 后删除；尼尔森设计规范保留原地。
   - 审计：发布证据链复审（reviewer）2 Required + 3 建议全收口；`rules.md` §3 新增「数字必须可回源、复验必须落盘」；backlog `docs/plans/agent-backlog-20261130.md`（9 条一手文档来源，Top3 = core.longpaths / faulthandler / MCP 2026-07-28）。
   - **计划文档闭环审计第二轮**（doc-auditor 子代理独立审计 + 主控复核）：4 份候选文档全保留、可安全删除清单为空；3 处真实缺陷收口（审计快照 Rev7 引用更正 20261104→20261103、真机清单 prune 步骤改 CLI 口径、known-issues #9 过期尾注清除）；F5/B.2 两个 P3 登记入 known-issues；beads 新增 `3lu`（全项目逐行审计需用户决策）。尼尔森规范升格入库 `docs/usability-guidelines.md`：R5-5 预检↔镜像互斥说明实装（tooltip + zh/en 字典 + changelog 碎片）、U-2/U-3/U-16 缺口索引闭环、基线刷新 9.25.0。记录 `docs/计划文档审计-2026-11-30.md`；HTML 报告 §9 + 测验 12/12。
+
+## 2026-W50（2026-12-07 ~ 2026-12-13）
+
+- **2026-12-11 · 仅文档交付：UI 跨分辨率/性能/设计系统计划指南**
+  - 产出：`计划书/UI-跨分辨率性能与设计系统计划指南-20261211.md`（模板→桌面映射表、断点/DPI/触摸/键盘策略、性能目标与「先测后改」触发条件、设计系统两条增量（auto 主题对比度 C2、间距收敛）、UX 缺口（U-15 忙态、NVDA 真人项）、P0–P3 分阶段卡、发布核对清单、12 条集成常见坑）。
+  - 过时核查：根 `计划书/` 与「参考的结果计划指南」均已全闭环归档（20261130 / 20261201 manifest），无旧文件可更新，本文件为全新计划；文中引用的 16 个现存路径逐个核对存在，1 个测试为计划新增（拟名）。
+  - 验证：`doc_drift_check.py` DRIFT 0；`test_g67_docs_freshness` + `test_g79_repo_hygiene` 共 22 例 OK。
+  - 未执行（按计划模式）：`tests/test_rev25_layout_matrix.py` 等 P0/P1 代码改动与三项性能基线采集；均写成待执行卡。
+
+- **2026-12-11 · Rev25 执行（v9.27.0）：计划落地 + 忙态/主题/基准**
+  - 实现：DS-1 auto 主题响应系统高对比（`resolve_theme_name` 单点 + 激活重查；PyQt6 6.11 未绑定 `contrastPreferenceChanged`）；RESP-1 四档位×三页签几何矩阵守卫；U-15 余量接线四处（镜像测速/网络诊断/环境自检/诊断包对话框导出）；新增 `scripts/bench_result_flush.py`（500 条结果回灌 p95 12.2ms / over_100ms 0，P2 触发条件未满足不优化）。
+  - 范围收口：四条同步重操作（文件校验/数据目录迁移/立即清理历史/导入元数据）不接忙态（同步阻塞前无法重绘），登记 `known-issues.md` Rev25；批次收尾 prune 254ms/10 万行保持 ADR-001 单写者现状。
+  - 验证：ruff 0 / mypy 162 files Success / DRIFT 0 / 快集 **2514 · 0F · 0E · skip6 · 82%** / 全量 discover **2643 OK (skip4)** / 截图 40 张 exit 0 / CLI 契约 exit 2 / E2E PASS / health 热启动 1804ms；证据 `evidence/rev25-*`、`docs/验证记录-20261211.md`。
+  - 版本：3 条 changelog 碎片聚合 → 9.27.0（15 载体）；PyInstaller 重建 → 便携 zip → winget 清单按新产物重生成（sha abe6a33a…）。
+  - 独立审查：reviewer 首轮 **Request Changes** —— P1 测试依赖宿主机深浅色（非 Windows/offscreen 三平台 CI 必红）、P2 布局高度阈值字体回退风险、若干 P3（known-issues 措辞、架构行数贴容差、写而不读标志、未来枚举预留分支、docstring 误导）→ 全部收口：测试注入全部探测输入并断言精确值、阈值降 30/26、边界登记、行数改实测；最终快集 **2514 · 0F · 0E · skip6 · 82%**。
