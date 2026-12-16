@@ -18,7 +18,7 @@
 |---|---|---|---|
 | C4 | ci.yml 最小权限 + checkout 不保留凭据 | 工作流无 `permissions:` → token 权限取决于仓库默认设置；6 处 checkout 均未设 `persist-credentials: false`，token 落 `.git/config`，而所有 job 后续步骤都不需要 git 写权限 | **本轮已执行（2026-12-16，commit `5f853c1`）**：顶部 `permissions: contents: read` + 6 处 checkout 加 `persist-credentials: false`；run 49814105071 / 49828638777 验证通过 |
 | C5 | 其余 5 个 job 加 `timeout-minutes` | 仅 `packaging` 有 30 分钟上限；其余 5 个 job 无上限，而本项目已知 Qt 槽异常/qFatal 可静默退出、事件循环可能挂死（本轮 CI 故障即例） | **本轮已执行（2026-12-16）**：`test`/`e2e-smoke`/`fast-smoke`/`perf-baseline` 设 30，`slow` 设 40 |
-| C6 | 更新校验按 Release asset `digest` 取哈希，而非 body 首个 64 位 hex | `extract_release_sha256` 取 body 第一个 sha256；`RELEASE_BODY.md` 同时列 exe 与 zip 两个哈希 → 用户在「校验我下载的文件」里选 zip 时永远拿 exe 的哈希比对，必然“不一致” | **列入下个修复批次（P2）**：`ReleaseAsset` 补 `digest` 字段，校验入口按所选资产取 digest，`null` 时回退 body 正则；落地前先用一次真实 Release API 响应确认 `digest` 前缀格式（`sha256:<hex>`）。需改代码 + 测试 + 版本，不在本轮发布后追加 |
+| C6 | 更新校验按 Release asset `digest` 取哈希，而非 body 首个 64 位 hex | `extract_release_sha256` 取 body 第一个 sha256；`RELEASE_BODY.md` 同时列 exe 与 zip 两个哈希 → 用户在「校验我下载的文件」里选 zip 时永远拿 exe 的哈希比对，必然“不一致” | **已执行（2026-12-17，v9.27.3，beads-planning-268 closed）**：`ReleaseAsset` 补 `digest` 字段（`sha256:<hex>` 去前缀）；`updater.release_asset_digests` 优先 API digest、null 回退 body 同扩展名行；`check_latest_with_sha(..., digests_out=)` 仍五元组；`update_flow.expected_sha_for_file` 按所选文件：同名 → 同扩展名 → body 首个 sha。真实 Release API 确认 digest 形如 `sha256:<64hex>`；真实 v9.27.2 zip：旧逻辑 mismatch → 新逻辑 match |
 | C7 | Actions 引用固定到 commit SHA | 可变 tag 理论上可被上游重指；Dependabot 已月更 github-actions | **不做**：需要逐条核对 40 位 SHA 来源，维护成本高于本仓库威胁面（个人仓库、无常驻 secrets、发布走本地脚本）；观察项，若将来加入 pull_request_target / secrets 类 job 再启用 |
 | C8 | `dependency-review-action` / attestation 消费 / pip 缓存钉版 | 依赖仅 PyQt6 一个且 Dependabot 月更；attestation 无消费者（上轮已裁决）；pip 安装耗时以秒计 | **不做**：证据不足或增量可忽略，不单列 |
 
@@ -30,5 +30,5 @@
 
 ## 停止判定
 
-本轮新增候选 5 条，收敛为 2 条已执行（C4/C5）+ 1 条入下一修复批次（C6）+ 2 条不做；无未评估新增项 —— 扫描循环收敛。
+本轮新增候选 5 条，收敛为 2 条已执行（C4/C5）+ 1 条已执行（C6，2026-12-17，v9.27.3）+ 2 条不做；无未评估新增项 —— 扫描循环收敛。
 未覆盖：PyQt6/Qt 6.11 测试与 offscreen/`QThread` 生命周期的一手来源本轮未抓取，下轮可专开一轮读 Qt 6.11 发布说明与 PyQt6 changelog。

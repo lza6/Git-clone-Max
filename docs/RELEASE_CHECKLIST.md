@@ -68,7 +68,7 @@
 - [ ] 确认 beads `cuz`（撤销链路真人点击 / NVDA 读屏器 / 触摸屏 44px）：同上，
       替代证据（`evidence/rev20-prune-undo-e2e.json`）未过期
 - [ ] 确认 beads `5vj.3`（GUI 文件校验后台化剩余真机 soak）：自动化部分已交付
-      （`test_g80_verify_file` 17 例 + ui-click 25 项 + 64MB 后台哈希停顿 14.3ms），
+      （`test_g80_verify_file` 25 例 + ui-click 25 项 + 64MB 后台哈希停顿 14.3ms），
       真机 soak 与 `13k`/`cuz` 同批，不阻塞发布
 - [ ] 确认 beads `y94`（许可证合规：MIT 声明 vs PyQt6 GPLv3/商业双授权）决策状态未变：
       影响每个 Release 的分发合规表述，未拍板前不得对外宣称许可证结论

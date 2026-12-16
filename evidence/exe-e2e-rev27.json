@@ -1,0 +1,62 @@
+{
+  "task": "exe-e2e-rev25",
+  "status": "pass",
+  "exe": "<repo>/dist/Git-clone-Max.exe",
+  "checks": [
+    {
+      "name": "clone_cli_exit_0",
+      "ok": true,
+      "detail": "rc=0"
+    },
+    {
+      "name": "clone_success_action_cloned",
+      "ok": true,
+      "detail": "result={'status': 'success', 'action': 'cloned', 'path': '<temp>\\\\clones\\\\octocat__Hello-World'}"
+    },
+    {
+      "name": "clone_git_dir_exists",
+      "ok": true,
+      "detail": "<temp>\\clones\\octocat__Hello-World\\.git"
+    },
+    {
+      "name": "second_run_exit_0",
+      "ok": true,
+      "detail": "rc=0"
+    },
+    {
+      "name": "second_run_updated_or_fetched",
+      "ok": true,
+      "detail": "action=fetched"
+    },
+    {
+      "name": "fetch_release_exit_0",
+      "ok": true,
+      "detail": "rc=0"
+    },
+    {
+      "name": "fetch_release_downloaded",
+      "ok": true,
+      "detail": "files=['gh_2.107.0_windows_amd64.msi']"
+    },
+    {
+      "name": "fetch_release_signature_msi",
+      "ok": true,
+      "detail": "head=d0cf11e0a1b11ae1 size=15630336"
+    },
+    {
+      "name": "gui_starts_and_stays_alive",
+      "ok": true,
+      "detail": "poll=None"
+    },
+    {
+      "name": "gui_exits_without_crash",
+      "ok": true,
+      "detail": "rc=1"
+    },
+    {
+      "name": "gui_created_database",
+      "ok": true,
+      "detail": "<temp>\\data\\repos.db"
+    }
+  ]
+}

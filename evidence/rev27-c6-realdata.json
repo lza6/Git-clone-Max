@@ -1,0 +1,21 @@
+{
+  "task": "rev27-c6-realdata",
+  "generated_at": "2026-12-17",
+  "release_tag": "v9.27.2",
+  "api_asset_digests": {
+    "Git-clone-Max-portable.zip": "4fbcb6449e59a5be029c506aa81fa7a8d4feb8aae4175a6c865128680a5f15d1",
+    "Git-clone-Max.exe": "efbf94ed5e0aa9a7e56cda1301a1fc8031a30e21afc7bd0a3f6201ad6f145d3d"
+  },
+  "digests_from_release_asset_digests": {
+    "Git-clone-Max-portable.zip": "4fbcb6449e59a5be029c506aa81fa7a8d4feb8aae4175a6c865128680a5f15d1",
+    "Git-clone-Max.exe": "efbf94ed5e0aa9a7e56cda1301a1fc8031a30e21afc7bd0a3f6201ad6f145d3d"
+  },
+  "body_first_sha": "efbf94ed5e0aa9a7e56cda1301a1fc8031a30e21afc7bd0a3f6201ad6f145d3d",
+  "downloaded_zip_sha256": "4fbcb6449e59a5be029c506aa81fa7a8d4feb8aae4175a6c865128680a5f15d1",
+  "downloaded_zip_size": 84303856,
+  "old_expected_for_zip": "efbf94ed5e0aa9a7e56cda1301a1fc8031a30e21afc7bd0a3f6201ad6f145d3d",
+  "old_outcome_for_zip": "mismatch",
+  "new_expected_for_zip": "4fbcb6449e59a5be029c506aa81fa7a8d4feb8aae4175a6c865128680a5f15d1",
+  "new_outcome_for_zip": "match",
+  "note": "对活数据的真实 Release（v9.27.2）下载 portable.zip 后按两种预期值判定：旧逻辑取正文首个 sha（exe 的）必错判 mismatch；新逻辑按资产名取 Release digest 判 match。"
+}

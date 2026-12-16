@@ -10,6 +10,7 @@ import re
 import time
 
 from .. import __version__
+from .release_fetch import assets_from_release
 
 _URI = "https://api.github.com/repos/lza6/Git-clone-Max/releases/latest"
 _TIMEOUT = 15
@@ -65,11 +66,47 @@ def extract_release_sha256(body: str) -> str:
     return m.group(0).lower() if m else ""
 
 
-def check_latest_with_sha(fetcher=None, timeout: int = _TIMEOUT) -> tuple:
+def _body_sha_for(body: str, asset_name: str) -> str:
+    """body 正则兜底：资产 digest 为 null 时取 body 里同扩展名（zip/exe）所在行的 sha256。
+
+    RELEASE_BODY.md 把 exe 与 zip 的哈希各写一行（全角冒号），按行找即可；
+    找到多行时取第一条。无对应行返回 ""（调用方自行回退 body 首个 sha）。
+    """
+    m = re.search(r"\.(zip|exe)$", asset_name.lower())
+    if not m or not isinstance(body, str):
+        return ""
+    for line in body.splitlines():
+        if m.group(1) in line.lower():
+            hit = re.search(r"[0-9a-f]{64}", line, re.IGNORECASE)
+            if hit:
+                return hit.group(0).lower()
+    return ""
+
+
+def release_asset_digests(data: dict) -> dict[str, str]:
+    """最新 Release JSON → {资产名: 发布方 sha256（64 位小写 hex）}。
+
+    C6：body 首个 64 位 hex 是 exe 的哈希，「校验我下载的文件」选 zip 永远对不上。
+    优先取 API ``assets[].digest``（``sha256:<hex>`` 去前缀）；digest 为 null/缺失
+    时回退 body 里同扩展名行的 sha256。取不到的资产不进结果（调用方回退旧逻辑）。
+    """
+    body = str((data or {}).get("body") or "")
+    out: dict[str, str] = {}
+    for asset in assets_from_release(data or {}):
+        hexd = asset.digest or (_body_sha_for(body, asset.name) if asset.name else "")
+        if asset.name and hexd:
+            out[asset.name] = hexd
+    return out
+
+
+def check_latest_with_sha(fetcher=None, timeout: int = _TIMEOUT,
+                          digests_out: dict | None = None) -> tuple:
     """G44-3 更新检查 + Release body sha256 提取（五元组，含最新 Release body）。
 
     返回 (has_new, latest_version, download_url, error, sha256)：
     - sha256 从 Release body 提取（发布方公布值，供用户手动核对）；
+    - digests_out：可选 dict；传入时填入 {资产名: sha256}（优先 API assets[].digest，
+      null 回退 body 同扩展名行）——「校验我下载的文件」按所选文件取对应资产的哈希；
     - fetcher 注入时须返回 Release JSON 文本（含 body 字段），便于测试。
     """
     if fetcher is None or getattr(fetcher, "__gcm_plain__", False):
@@ -87,8 +124,11 @@ def check_latest_with_sha(fetcher=None, timeout: int = _TIMEOUT) -> tuple:
                     req.add_header("Authorization", f"Bearer {tok}")
                 with urllib.request.urlopen(req, timeout=timeout) as resp:
                     raw = resp.read().decode("utf-8", "replace")
-                body = (json.loads(raw) or {}).get("body") or ""
+                data = json.loads(raw) or {}
+                body = data.get("body") or ""
                 sha = extract_release_sha256(body)
+                if digests_out is not None:
+                    digests_out.update(release_asset_digests(data))
             except Exception:
                 sha = ""
         return (has_new, ver, url, err, sha)
@@ -98,6 +138,8 @@ def check_latest_with_sha(fetcher=None, timeout: int = _TIMEOUT) -> tuple:
         data = json.loads(raw) if isinstance(raw, str) else raw
         body = (data or {}).get("body") or ""
         sha = extract_release_sha256(body)
+        if digests_out is not None:
+            digests_out.update(release_asset_digests(data))
         has_new, ver, url, err = check_latest(fetcher=lambda: raw, timeout=timeout)
         return (has_new, ver, url, err, sha)
     except Exception as e:

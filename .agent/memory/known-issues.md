@@ -24,11 +24,10 @@ owner: memory-keeper
   上连续两次复现，钩子与 Qt stderr 均无输出（说明不是槽内 Python 异常/qFatal 消息路径），同代码 run 49828638777
   为绿 —— 非确定性、非 Rev26 引入。3d817c8 在 `scripts/ci_run_fast.py` 加 `_TracingResult` 逐用例打印
   `[ci_run_fast] test <id>`：下次再死，日志最后一行即肇事用例（跟踪 beads-planning-3lm）。
-- **更新器「校验我下载的文件…」选 portable.zip 时用错哈希（backlog 20261216 C6，未修）**：
-  `gcm/app/updater.py` 的 `extract_release_sha256` 取 Release body 第一个 sha256（exe），而
-  `RELEASE_BODY.md` 同时列 exe 与 zip 两个哈希 → 用户选 zip 校验必然“不一致”。修法：
-  `release_fetch.ReleaseAsset` 补 `digest` 字段（先确认 `sha256:` 前缀），校验入口按所选资产取
-  digest，`null` 时回退 body 正则（beads-planning-268）。
+  2026-12-17 v9.27.3 顺手给 `tests/test_themes.py` 补了定时器隔离 + 模块级 `QApplication`
+  （卫生修复：关窗后 singleShot 不再在后续用例里起真网络线程；不据此关闭 3lm）。
+- **更新提示里的「发布方公布的 SHA256」仍只显示 exe 哈希**（body 首个 64 位 hex）：C6 已修的是
+  「校验我下载的文件」按所选文件取资产 digest（v9.27.3）；提示文案未改，zip 的哈希由校验入口自动挑。
 - **publish_release.py 发布后的服务端下载校验会撞 404**：draft→published 后立即下载验证会 404（传播延迟），
   脚本按 WARN 跳过并以独立下载复验补证（v9.27.2 实测：发布后几分钟 `curl -L` 200 且 sha256 一致）。
 - **v9.27.2 的 tag CI（run 49776126199）保持红**：失败在 `gen_winget_manifest.py` 打印中文的 cp1252

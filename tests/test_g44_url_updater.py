@@ -6,13 +6,15 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import json
 
-from gcm.app.updater import extract_release_sha256, check_latest_with_sha
+from gcm.app.updater import (extract_release_sha256, check_latest_with_sha,
+                             release_asset_digests)
 from gcm.app.url_lib import strip_embedded_credentials
 
 _RAW = '{"tag_name":"v9.9.9","html_url":"https://x","body":"## v9.9.9\n- onefile exe sha256: `abc123def456abc123def456abc123def456abc123def456abc123def456abc123def456`"}'
@@ -71,6 +73,89 @@ class TestCheckLatestWithSha(unittest.TestCase):
         self.assertFalse(has_new)
         self.assertIn("检查更新失败", err)
         self.assertEqual(sha, "")
+
+
+class TestReleaseAssetDigests(unittest.TestCase):
+    """C6：按资产取发布方 sha256 —— body 首个 hex 是 exe 的，选 zip 不能拿它比对。"""
+
+    _ZIP_SHA = "b" * 64
+
+    def _json(self, assets, body=_RELEASE_BODY):
+        return json.dumps({"tag_name": _NEWER_TAG, "html_url": "https://x",
+                           "body": body, "assets": assets})
+
+    def test_api_digest_wins_and_prefix_is_stripped(self):
+        data = {"body": "no hex here",
+                "assets": [{"name": "Git-clone-Max.exe",
+                            "digest": "sha256:" + _SHA.upper()}]}
+        self.assertEqual(release_asset_digests(data), {"Git-clone-Max.exe": _SHA})
+
+    def test_null_digest_falls_back_to_body_line_by_extension(self):
+        # exe 用 API digest；zip 的 digest 为 null → 回退 body 里 zip 那一行（不是首个 hex）
+        data = {"body": _RELEASE_BODY,
+                "assets": [{"name": "Git-clone-Max.exe", "digest": "sha256:" + _SHA},
+                           {"name": "Git-clone-Max-portable.zip", "digest": None}]}
+        got = release_asset_digests(data)
+        self.assertEqual(got["Git-clone-Max.exe"], _SHA)
+        self.assertEqual(got["Git-clone-Max-portable.zip"], self._ZIP_SHA)
+
+    def test_invalid_digest_is_ignored_then_body_fallback(self):
+        data = {"body": "",
+                "assets": [{"name": "Git-clone-Max.exe", "digest": "sha256:1234"},
+                           {"name": "x.zip", "digest": "md5:" + "c" * 64}]}
+        self.assertEqual(release_asset_digests(data), {})
+
+    def test_check_latest_with_sha_fills_digests_out(self):
+        js = self._json([
+            {"name": "Git-clone-Max.exe", "digest": "sha256:" + _SHA},
+            {"name": "Git-clone-Max-portable.zip", "digest": "sha256:" + self._ZIP_SHA},
+        ])
+        out: dict = {}
+        has_new, ver, url, err, sha = check_latest_with_sha(
+            fetcher=lambda: js, digests_out=out)
+        self.assertEqual(err, "")
+        self.assertEqual(sha, _SHA)
+        self.assertEqual(out, {"Git-clone-Max.exe": _SHA,
+                               "Git-clone-Max-portable.zip": self._ZIP_SHA})
+
+    def test_no_assets_means_empty_digests_but_sha_still_from_body(self):
+        out: dict = {}
+        has_new, ver, url, err, sha = check_latest_with_sha(
+            fetcher=lambda: _RELEASE_JSON, digests_out=out)
+        self.assertEqual(sha, _SHA)
+        self.assertEqual(out, {})
+
+    def test_default_path_fills_digests_out_without_fetcher(self):
+        """生产路径（fetcher=None）：默认 urlopen 抓到的 Release JSON 也要把资产摘要收进 digests_out。"""
+        js = self._json([
+            {"name": "Git-clone-Max.exe", "digest": "sha256:" + _SHA,
+             "browser_download_url": "https://example.invalid/Git-clone-Max.exe"},
+            {"name": "Git-clone-Max-portable.zip", "digest": "sha256:" + self._ZIP_SHA},
+        ])
+
+        class _Resp:
+            def __init__(self, payload: str):
+                self._b = payload.encode("utf-8")
+
+            def read(self) -> bytes:
+                return self._b
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        with mock.patch("urllib.request.urlopen", return_value=_Resp(js)), \
+                mock.patch("gcm.app.updater._gh_token", return_value=""):
+            out: dict = {}
+            has_new, ver, url, err, sha = check_latest_with_sha(digests_out=out)
+        self.assertEqual(err, "")
+        self.assertTrue(has_new)
+        self.assertEqual(sha, _SHA)
+        self.assertEqual(url, "https://example.invalid/Git-clone-Max.exe")
+        self.assertEqual(out, {"Git-clone-Max.exe": _SHA,
+                               "Git-clone-Max-portable.zip": self._ZIP_SHA})
 
 
 class TestStripEmbeddedCredentials(unittest.TestCase):

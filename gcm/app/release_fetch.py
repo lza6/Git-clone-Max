@@ -61,9 +61,32 @@ class ReleaseAsset:
     name: str
     url: str
     size: int = 0
+    #: 发布方摘要：API `assets[].digest` 的 `sha256:<hex>` 去前缀后的小写 64 位 hex；
+    #: 旧 Release / 未提供时为 ""（调用方须回退 body 正则，不能把它当成"无摘要=安全"）。
+    digest: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return {"name": self.name, "url": self.url, "size": self.size}
+        return {"name": self.name, "url": self.url, "size": self.size,
+                "digest": self.digest}
+
+
+def _digest_hex(raw: Any) -> str:
+    """Release API 的 assets[].digest → 64 位小写 hex；null/缺失/非 sha256 一律 ""。"""
+    d = str(raw or "").strip().lower()
+    if d.startswith("sha256:"):
+        d = d[len("sha256:"):]
+    return d if re.fullmatch(r"[0-9a-f]{64}", d) else ""
+
+
+def assets_from_release(data: Any) -> list[ReleaseAsset]:
+    """Release API JSON → ReleaseAsset 列表（含 digest）。"""
+    if not isinstance(data, dict):
+        return []
+    return [ReleaseAsset(name=str(a.get("name") or ""),
+                         url=str(a.get("browser_download_url") or ""),
+                         size=int(a.get("size") or 0),
+                         digest=_digest_hex(a.get("digest")))
+            for a in (data.get("assets") or []) if isinstance(a, dict)]
 
 
 def _platform_tags() -> tuple[str, str]:
@@ -118,7 +141,8 @@ def pick_asset(assets: list[dict[str, Any]],
     return ReleaseAsset(name=str(_field(best, "name") or ""),
                         url=str(_field(best, "browser_download_url")
                                 or _field(best, "url") or ""),
-                        size=int(_field(best, "size") or 0))
+                        size=int(_field(best, "size") or 0),
+                        digest=_digest_hex(_field(best, "digest")))
 
 
 def latest_release_assets(repo: str, token: str = "",
@@ -132,12 +156,7 @@ def latest_release_assets(repo: str, token: str = "",
     })
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json_loads(resp.read())
-    tag = str(data.get("tag_name") or "")
-    assets = [a for a in (data.get("assets") or []) if isinstance(a, dict)]
-    return tag, [ReleaseAsset(name=str(a.get("name") or ""),
-                              url=str(a.get("browser_download_url") or ""),
-                              size=int(a.get("size") or 0))
-                 for a in assets]
+    return str(data.get("tag_name") or ""), assets_from_release(data)
 
 
 def json_loads(b: bytes) -> dict[str, Any]:

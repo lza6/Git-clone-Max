@@ -117,11 +117,12 @@ class TestVerifyFlowWiring(unittest.TestCase):
 class TestVerifyFlowBehaviour(unittest.TestCase):
     """真调一次流程：给一段文本文件 + 正确 sha，必须弹「校验通过」。"""
 
-    def _run(self, expected: str, path: str):
+    def _run(self, expected: str, path: str, digests=None):
         from gcm.ui import update_flow
 
         class _Win:
             _last_release_sha = expected
+            _last_release_digests = digests or {}
             _verify_file_running = False
             btn_verify_file = mock.Mock()
 
@@ -175,6 +176,142 @@ class TestVerifyFlowBehaviour(unittest.TestCase):
         self.assertTrue(shown)
         self.assertEqual(shown[0][0], "info")
         self.assertIn("检查更新", shown[0][1], "没基准值时要告诉用户先点检查更新")
+
+    def test_zip_uses_its_own_digest_not_the_body_first_sha(self):
+        """C6 回归：body 首个 sha 是 exe 的；选 portable.zip 必须按 zip 的 digest 比对。"""
+        exe_sha = "0" * 64
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "Git-clone-Max-portable.zip"
+            f.write_bytes(b"portable zip payload")
+            zip_sha = hashlib.sha256(b"portable zip payload").hexdigest()
+            shown = self._run(exe_sha, str(f), digests={
+                "Git-clone-Max.exe": exe_sha,
+                "Git-clone-Max-portable.zip": zip_sha,
+            })
+        self.assertTrue(shown)
+        self.assertEqual(shown[0][0], "info", "按 zip 自身 digest 应判「一致」，旧逻辑会报不一致")
+        self.assertIn("一致", shown[0][1])
+
+    def test_digests_alone_are_enough_baseline(self):
+        """body 没给 sha（fallback 为空）但 API 有 asset digest 时，校验照常进行。"""
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "Git-clone-Max-portable.zip"
+            f.write_bytes(b"zip only")
+            zip_sha = hashlib.sha256(b"zip only").hexdigest()
+            shown = self._run("", str(f), digests={"Git-clone-Max-portable.zip": zip_sha})
+        self.assertTrue(shown)
+        self.assertEqual(shown[0][0], "info")
+        self.assertIn("一致", shown[0][1])
+
+
+class TestExpectedShaForFile(unittest.TestCase):
+    """C6：按所选文件解析发布方 sha256（同名 → 同扩展名 → body 兜底）。"""
+
+    DIGESTS = {"Git-clone-Max.exe": "a" * 64, "Git-clone-Max-portable.zip": "b" * 64}
+
+    def test_same_name_wins_case_insensitively(self):
+        """同名优先（不靠扩展名回退）：存在排序更靠前的同扩展名资产时，仍取同名资产的摘要。"""
+        from gcm.ui.update_flow import expected_sha_for_file
+        digests = dict(self.DIGESTS, **{"A-old.zip": "e" * 64, "A-old.exe": "d" * 64})
+        with tempfile.TemporaryDirectory() as td:
+            self.assertEqual(expected_sha_for_file(
+                os.path.join(td, "git-clone-max-PORTABLE.zip"), digests, "a" * 64), "b" * 64)
+            self.assertEqual(expected_sha_for_file(
+                os.path.join(td, "Git-Clone-Max.EXE"), digests, "b" * 64), "a" * 64)
+
+    def test_renamed_download_falls_back_to_extension(self):
+        """浏览器重复下载会改名 `foo (1).zip`：同名不中时按扩展名找对应资产。"""
+        from gcm.ui.update_flow import expected_sha_for_file
+        self.assertEqual(expected_sha_for_file(
+            "C:/dl/Git-clone-Max-portable (1).zip", self.DIGESTS, "a" * 64), "b" * 64)
+        self.assertEqual(expected_sha_for_file(
+            "C:/dl/Git-clone-Max (2).exe", self.DIGESTS, "b" * 64), "a" * 64)
+
+    def test_unknown_file_falls_back_to_body_sha(self):
+        from gcm.ui.update_flow import expected_sha_for_file
+        self.assertEqual(expected_sha_for_file("notes.txt", self.DIGESTS, "a" * 64), "a" * 64)
+        self.assertEqual(expected_sha_for_file("notes.txt", {}, "a" * 64), "a" * 64)
+
+    def test_no_baseline_returns_empty(self):
+        from gcm.ui.update_flow import expected_sha_for_file
+        self.assertEqual(expected_sha_for_file("x.zip", {}, ""), "")
+
+
+class TestUpdateDigestsKept(unittest.TestCase):
+    """on_checked 把本次 digest 表留存给校验入口，且一次性属性用后清空。"""
+
+    def test_digests_kept_and_update_attr_one_shot(self):
+        from gcm.ui import update_flow
+
+        class _W:
+            def __init__(self):
+                self._update_sha256 = ""
+                self._update_digests = {"Git-clone-Max-portable.zip": "b" * 64}
+                self.logs = []
+
+            def _can_show_modal(self):
+                return False
+
+            def _emit_log(self, *a):
+                self.logs.append(a)
+
+        w = _W()
+        update_flow.on_checked(w, True, "9.9.9", "https://example.invalid/dl", "", "a" * 64)
+        self.assertEqual(w._last_release_sha, "a" * 64)
+        self.assertEqual(w._last_release_digests, {"Git-clone-Max-portable.zip": "b" * 64})
+        self.assertEqual(w._update_digests, {}, "_update_digests 必须一次性清空")
+        self.assertEqual(w._update_sha256, "")
+        self.assertTrue(w.logs, "不可见窗口走日志留痕")
+
+
+class TestCheckNowDigestsWiring(unittest.TestCase):
+    """C6 生产接线：check_now worker 用 digests_out 收摘要，经 update_checked 回到 on_checked 后留存。"""
+
+    def test_worker_digests_reach_last_release_digests(self):
+        from gcm.ui import update_flow
+
+        zip_sha, exe_sha = "b" * 64, "a" * 64
+        done = threading.Event()
+
+        class _Signal:
+            def emit(self, has_new, ver, url, err):
+                update_flow.on_checked(w, has_new, ver, url, err)
+                done.set()
+
+        class _W:
+            update_checked = _Signal()
+            _update_checking = False
+            _last_release_sha = ""
+            _last_release_digests: dict = {}
+            logs: list = []
+
+            def statusBar(self):
+                raise RuntimeError("headless")
+
+            def _can_show_modal(self):
+                return False
+
+            def _emit_log(self, *a):
+                self.logs.append(a)
+
+        w = _W()
+        got_kwargs: list = []
+
+        def _fake_check(digests_out=None):
+            got_kwargs.append(digests_out is not None)
+            if digests_out is not None:
+                digests_out.update({"Git-clone-Max-portable.zip": zip_sha})
+            return (True, "99.0.0", "https://example.invalid/dl", "", exe_sha)
+
+        with mock.patch("gcm.app.updater.check_latest_with_sha", _fake_check):
+            update_flow.check_now(w)
+            self.assertTrue(done.wait(5), "check_now worker 未在 5s 内走到 on_checked")
+        self.assertEqual(got_kwargs, [True], "check_now 必须把 digests_out 传给 check_latest_with_sha")
+        self.assertEqual(w._last_release_digests, {"Git-clone-Max-portable.zip": zip_sha})
+        self.assertEqual(w._last_release_sha, exe_sha)
+        self.assertEqual(w._update_digests, {}, "_update_digests 必须一次性清空")
+        self.assertEqual(w._update_sha256, "")
+        self.assertFalse(w._update_checking)
 
 
 class TestVerifyFlowNonBlocking(unittest.TestCase):

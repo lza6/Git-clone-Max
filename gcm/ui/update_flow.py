@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import contextlib
+import os
 import threading
 
 from ..i18n import tr
@@ -53,13 +54,16 @@ def check_now(win) -> None:
         pass
 
     def _worker():
+        digests: dict[str, str] = {}
         try:
             from ..app.updater import check_latest_with_sha
             # G76：带 sha256 的检查（`check_latest_with_sha` 此前零生产调用）
-            has_new, ver, url, err, sha = check_latest_with_sha()
+            # C6：digests_out 收 {资产名: sha256}，「校验我下载的文件」按所选资产取哈希
+            has_new, ver, url, err, sha = check_latest_with_sha(digests_out=digests)
         except Exception as e:  # noqa: BLE001 —— 兜底成 err，绝不从线程抛出
             has_new, ver, url, err, sha = False, "", "", tr("检查更新失败：{e}").format(e=e), ""
         win._update_sha256 = str(sha or "")
+        win._update_digests = dict(digests)
         # 跨线程 emit：Qt 自动走 QueuedConnection，槽在 GUI 线程执行
         win.update_checked.emit(bool(has_new), str(ver or ""), str(url or ""), str(err or ""))
 
@@ -77,10 +81,14 @@ def on_checked(win, has_new: bool, ver: str, url: str, err: str,
     if sha is None:
         sha = str(getattr(win, "_update_sha256", "") or "")
     win._update_sha256 = ""  # 一次性：不要污染下一次检查的提示
+    digests = getattr(win, "_update_digests", None) or {}
+    win._update_digests = {}  # 一次性：同 _update_sha256，下一次检查重新收
     # G80-B4-2：把最近一次拿到的发布方校验值**留存**（不清空），供「校验我下载的文件」使用。
     # 上面那个一次性的属性是为了不让旧 sha 出现在下一次提示里，但校验入口需要它。
     if sha:
         win._last_release_sha = sha
+    if digests:
+        win._last_release_digests = dict(digests)
     from .. import __version__
     msg = (err or (tr("发现新版本 {v}，可到设置页下载").format(v=ver) if has_new
                    else tr("已是最新版本（{v}）").format(v=__version__)))
@@ -115,6 +123,25 @@ def on_checked(win, has_new: bool, ver: str, url: str, err: str,
         mb.information(win, tr("检查更新"), tr("检查更新失败：{e}").format(e=e))
 
 
+def expected_sha_for_file(path: str, digests: dict | None, fallback: str = "") -> str:
+    """「校验我下载的文件」按所选文件挑发布方 sha256。
+
+    C6：Release body 首个 64 位 hex 是 exe 的，选 portable.zip 时拿它比对必然“不一致”。
+    优先级：同名资产（大小写不敏感）→ 同扩展名资产（浏览器重复下载会改名成
+    `foo (1).zip`）→ fallback（body 首个 sha256，旧行为兜底）。
+    """
+    base = os.path.basename(str(path)).lower()
+    by_name = {str(k).lower(): str(v) for k, v in (digests or {}).items() if v}
+    if base in by_name:
+        return by_name[base]
+    for ext in (".zip", ".exe"):
+        if base.endswith(ext):
+            hit = next((v for k, v in sorted(by_name.items()) if k.endswith(ext)), "")
+            if hit:
+                return hit
+    return str(fallback or "").strip()
+
+
 def verify_downloaded_file(win) -> None:
     """校验用户下载的安装包，哈希计算在后台线程执行。
 
@@ -126,8 +153,9 @@ def verify_downloaded_file(win) -> None:
 
     if getattr(win, "_verify_file_running", False):
         return
-    expected = str(getattr(win, "_last_release_sha", "") or "").strip()
-    if not expected:
+    fallback = str(getattr(win, "_last_release_sha", "") or "").strip()
+    digests = getattr(win, "_last_release_digests", None) or {}
+    if not fallback and not digests:
         # 没有发布方校验值时不弹文件选择器，直接说清怎么拿到基准值
         _msgbox().information(
             win, tr("校验下载的文件"),
@@ -138,6 +166,7 @@ def verify_downloaded_file(win) -> None:
         win, tr("选择下载的安装包"), "", tr("安装包 (*.exe *.zip);;所有文件 (*)"))
     if not path:
         return
+    expected = expected_sha_for_file(path, digests, fallback)
 
     win._verify_file_running = True
     with contextlib.suppress(Exception):
@@ -260,5 +289,5 @@ def check_silent(win) -> None:
     threading.Thread(target=_worker, daemon=True, name="gcm-update-silent").start()
 
 
-__all__ = ["check_now", "on_checked", "verify_downloaded_file",
-           "on_file_verified", "check_silent"]
+__all__ = ["check_now", "on_checked", "expected_sha_for_file",
+           "verify_downloaded_file", "on_file_verified", "check_silent"]

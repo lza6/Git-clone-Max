@@ -65,6 +65,6 @@
 | 4.2 | 真实克隆 | e2e_smoke 本地真克隆 PASS | `scripts/e2e_smoke.py` 输出 |
 | 4.3 | --diag 单独告警 | 自动守卫覆盖 | `test_g85_diag_alone` |
 | 4.4 | 备份失败三段式 | 未在本轮锁目录复现 | — |
-| 4.5 | GUI 文件校验后台化真机 soak（beads `5vj.3` 剩余项） | **未执行**：v9.27.2 已交付自动化部分（`test_g80_verify_file` 17 例 + ui-click 25 项 + 64MB 后台哈希 GUI 最大停顿 14.3ms）；真机 soak 与 `13k`/`cuz` 同批 | `evidence/rev26-bench-verify-async.json` |
+| 4.5 | GUI 文件校验后台化真机 soak（beads `5vj.3` 剩余项） | **未执行**：Rev26 已交付自动化部分（`test_g80_verify_file` 17 例 + ui-click 25 项 + 64MB 后台哈希 GUI 最大停顿 14.3ms）；真机 soak 与 `13k`/`cuz` 同批 | `evidence/rev26-bench-verify-async.json` |
 
 **结论**：本机硬件可覆盖项已实测；拔屏、贴靠真人操作、NVDA、触摸屏与破坏性 prune 仍需用户硬件/授权窗口，不得标完成。

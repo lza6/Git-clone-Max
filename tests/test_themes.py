@@ -12,6 +12,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from PyQt6.QtWidgets import QApplication  # noqa: E402
+
+_APP = QApplication.instance() or QApplication([])  # noqa: E402
+
 
 class TestThemePalettes(unittest.TestCase):
     def test_all_theme_keys(self):
@@ -61,14 +65,21 @@ class TestSettingsTheme(unittest.TestCase):
 
 class TestMainWindowTheme(unittest.TestCase):
     def test_window_has_theme_selector(self):
-        from PyQt6.QtWidgets import QApplication
-        _app = QApplication.instance() or QApplication([])
+        from PyQt6.QtCore import QTimer as _QTimer
         from gcm.db.repo_db import Database
         from gcm.db.settings import SettingsStore
         from gcm.ui.main_window import MainWindow
         d = Path(tempfile.mkdtemp())
-        win = MainWindow(data_dir=d, db=Database(d / "t.db"),
-                         settings=SettingsStore(d / "settings.json"))
+        # 测试隔离：__init__ 里挂了 singleShot(2500, _check_update_silent) 等定时器，
+        # 关窗后绑定方法仍持有窗口 → 后续用例泵事件时会起真网络线程（beads 3lm 排查）。
+        orig = _QTimer.singleShot
+        _QTimer.singleShot = staticmethod(lambda *a, **k: None)
+        try:
+            win = MainWindow(data_dir=d, db=Database(d / "t.db"),
+                             settings=SettingsStore(d / "settings.json"))
+        finally:
+            _QTimer.singleShot = orig
+        self.addCleanup(win.deleteLater)
         self.assertTrue(hasattr(win, "theme_combo"), "设置页应有主题下拉")
         from gcm.ui.theme import THEMES
         items = [win.theme_combo.itemText(i) for i in range(win.theme_combo.count())]

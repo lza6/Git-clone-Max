@@ -62,6 +62,39 @@ class TestPickAsset(unittest.TestCase):
         self.assertIsNone(pick_asset([], os_tag="windows", arch_tag="amd64"))
 
 
+class TestAssetDigest(unittest.TestCase):
+    """C6：ReleaseAsset.digest 解析（API assets[].digest 形如 'sha256:<hex>'）。"""
+
+    def test_assets_from_release_parses_digest_and_null(self):
+        from gcm.app.release_fetch import assets_from_release
+        assets = assets_from_release({"assets": [
+            {"name": "a.exe", "browser_download_url": "http://x/a.exe", "size": 3,
+             "digest": "sha256:" + "A" * 64},
+            {"name": "b.zip", "browser_download_url": "http://x/b.zip", "size": 4,
+             "digest": None},
+            {"name": "c.zip", "browser_download_url": "http://x/c.zip", "size": 5},
+            {"name": "d.zip", "browser_download_url": "http://x/d.zip", "digest": "sha512:" + "e" * 64},
+        ]})
+        self.assertEqual(assets[0].digest, "a" * 64, "sha256: 前缀去掉、转小写")
+        self.assertEqual(assets[1].digest, "", "null → 空串，不能当成 str(None)")
+        self.assertEqual(assets[2].digest, "", "缺失 → 空串")
+        self.assertEqual(assets[3].digest, "", "非 sha256 摘要不采用")
+        self.assertEqual(assets_from_release("not-a-dict"), [])
+
+    def test_pick_asset_carries_digest(self):
+        from gcm.app.release_fetch import pick_asset
+        a = pick_asset([{"name": "tool-windows-x86_64.zip",
+                         "browser_download_url": "http://x/t.zip", "size": 1,
+                         "digest": "sha256:" + "b" * 64}],
+                       os_tag="windows", arch_tag="amd64")
+        self.assertEqual(a.digest, "b" * 64)
+
+    def test_release_asset_to_dict_includes_digest(self):
+        from gcm.app.release_fetch import ReleaseAsset
+        d = ReleaseAsset(name="a.exe", url="u", size=2, digest="c" * 64).to_dict()
+        self.assertEqual(d["digest"], "c" * 64)
+
+
 class TestResumeSemantics(unittest.TestCase):
     """断点续传语义表中可用本地文件系统验证的部分。"""
 
