@@ -114,6 +114,10 @@ def main() -> int:
     except Exception:
         pass
     atexit.register(_dump_inflight)
+    # Qt 在 Windows 无控制台（CI runner 重定向管道）时把 qWarning/qFatal 写进
+    # OutputDebugString：进程静默 abort（本地实测 exit 127，windows-latest 报 exit 1）
+    # 而日志里一个字都没有。强制 Qt 走 stderr，让崩溃现场可诊断。
+    os.environ.setdefault("QT_FORCE_STDERR_LOGGING", "1")
 
     tests_dir = ROOT / "tests"
     # G69-18：让硬件敏感用例**自己**跳过（它们用 `GCM_FAST_SUITE=1` 判定），
