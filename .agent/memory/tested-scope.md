@@ -517,4 +517,10 @@ EPIPE 还是 ECONNRESET 是 OS 内核时序决定的，同一平台都会变。�
   ③复核「不可达」类驳回要给出构造路径的钳制证据（`GitService.__init__` 等），否则复审不会放行。
 - 产物（复审修复后重建）：exe 43,993,253B sha `efbf94ed…`、zip 84,303,856B sha `4fbcb644…`；
   health `started_ok=true` smoke 1803ms（`evidence/v9272-health-local.json`）。
+- 发布与 CI（提交 `f3124f8` → `2d84c27` → `38e87ef` → `2fbabcf`）：Release v9.27.2 已发布（id 484624694）；
+  独立直连下载 exe/zip sha256 与 API digest 一致，下载 exe health_check `started_ok` smoke 2305ms
+  （`evidence/rev26-download-verify.json`、`evidence/v9272-health-release.json`）。CI 修复：`gen_winget_manifest.py`
+  强制 UTF-8（Windows runner cp1252 打中文崩）；反证对照容忍半截 JSON（macOS）；`ci_run_fast.py` 装 Qt 槽异常钩子 +
+  `QT_FORCE_STDERR_LOGGING=1`。main CI run **49802847958 全绿**（windows 2536 0F/0E skip12，三平台+slow+fast-smoke+
+  e2e-smoke+perf-baseline success）。tag run 49776126199 因 Immutable Releases 不可重跑，红在修复前的打印编码。
 

@@ -1,0 +1,42 @@
+{
+  "tag": "v9.27.2",
+  "release_id": "RE_kwDOUSimb84c4sk2",
+  "url": "https://github.com/lza6/Git-clone-Max/releases/tag/v9.27.2",
+  "is_draft": false,
+  "published_at": "2026-12-16T10:45:05Z",
+  "assets": [
+    {
+      "name": "Git-clone-Max-portable.zip",
+      "size": 84303856,
+      "api_digest": "sha256:4fbcb6449e59a5be029c506aa81fa7a8d4feb8aae4175a6c865128680a5f15d1",
+      "downloaded_size": 84303856,
+      "downloaded_sha256": "4fbcb6449e59a5be029c506aa81fa7a8d4feb8aae4175a6c865128680a5f15d1",
+      "size_match": true,
+      "sha256_match": true,
+      "state": "uploaded"
+    },
+    {
+      "name": "Git-clone-Max.exe",
+      "size": 43993253,
+      "api_digest": "sha256:efbf94ed5e0aa9a7e56cda1301a1fc8031a30e21afc7bd0a3f6201ad6f145d3d",
+      "downloaded_size": 43993253,
+      "downloaded_sha256": "efbf94ed5e0aa9a7e56cda1301a1fc8031a30e21afc7bd0a3f6201ad6f145d3d",
+      "size_match": true,
+      "sha256_match": true,
+      "state": "uploaded"
+    }
+  ],
+  "download_method": "curl --noproxy '*' -L (direct, no proxy), GitHub release download URL",
+  "health_check": "evidence/v9272-health-release.json",
+  "health_summary": {
+    "version": "9.27.2",
+    "archive_version": "9.27.2",
+    "started_ok": true,
+    "repos_db_created": true,
+    "smoke_ms": 2305,
+    "exe_sha256": "efbf94ed5e0aa9a7e56cda1301a1fc8031a30e21afc7bd0a3f6201ad6f145d3d",
+    "zip_sha256": "4fbcb6449e59a5be029c506aa81fa7a8d4feb8aae4175a6c865128680a5f15d1"
+  },
+  "verified_at": "2026-12-16T20:28:06+08:00",
+  "all_match": true
+}

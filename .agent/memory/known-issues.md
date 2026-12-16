@@ -17,6 +17,16 @@ owner: memory-keeper
 - **像素基线 2026-12-16 重定**：旧基线（commit `0d21097`）与自身代码不一致 —— 同一 commit 的
   临时工作树复跑 `ui_screenshot_audit.py` 同样差 31.8%，旧图 1440×900 缺常驻「快捷填充」行。
   现基线 == 当前代码产出（40 张）；此后视觉改动轮仍须 `update_ui_baseline.py --verify`。
+- **windows-latest 快集曾间歇静默 exit 1（2026-12-16 观测，根因未完全定位）**：rev25.1 起多次在
+  `test_themes` 第二用例后无 traceback 退出（同点曾打印裸 `MemoryError`，本地复现为 PyQt6 槽内未捕获异常
+  默认终止进程 exit 127）。已加 `ci_run_fast.py` 槽异常钩子 + `QT_FORCE_STDERR_LOGGING=1`（Qt 无控制台时
+  qWarning/qFatal 写 OutputDebugString，abort 无遗言），run 49802847958 全绿。若再复现：先看 CI 日志里
+  新增的 Qt stderr 输出与 `[ci_run_fast] !! 未捕获异常` 行。
+- **publish_release.py 发布后的服务端下载校验会撞 404**：draft→published 后立即下载验证会 404（传播延迟），
+  脚本按 WARN 跳过并以独立下载复验补证（v9.27.2 实测：发布后几分钟 `curl -L` 200 且 sha256 一致）。
+- **v9.27.2 的 tag CI（run 49776126199）保持红**：失败在 `gen_winget_manifest.py` 打印中文的 cp1252
+  `UnicodeEncodeError`（修复在 2d84c27 之后的 main 上，不属于该 tag）；Immutable Releases 下 tag/资产不可移动，
+  main 终态 CI run 49802847958 全绿。
 
 ## Rev25.1（9.27.1 加固后仍开放）
 
