@@ -97,7 +97,13 @@ class TestAtomicJsonWrite(unittest.TestCase):
             t.start()
         for t in threads:
             t.join(timeout=120)
-        final = json.loads(path.read_text(encoding="utf-8"))
+        # 固定 tmp 名互撞还可能留下半截 JSON —— 撕坏本身就是对照组要抓的丢数据，
+        # 不能让 json.loads 的 JSONDecodeError 把一次有效的反证变成用例报错。
+        corrupted = False
+        try:
+            final = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            final, corrupted = {}, True
         # G69-18 修正：原实现无条件断言 `errors` 非空（即「竞态必须发生」）。
         # 这是**非确定性**断言：单核 / 高负载 / 时序恰好串行化的 runner 上
         # 两个线程可能根本不冲突 → 对照组「没失败」→ 用例红。
@@ -106,10 +112,10 @@ class TestAtomicJsonWrite(unittest.TestCase):
         # 对照组的作用是证明**判定方式有检测力**，不是证明「这台机器一定抢不到」。
         # 因此改为条件式：**一旦观察到冲突，就必须伴随数据丢失**；
         # 未观察到冲突时该对照在本轮不具结论性（不判红，但也不假装验证过）。
-        if errors:
+        if errors or corrupted:
             self.assertLess(
                 len(final), 240,
-                f"对照组出现了 {errors} 却仍然没丢数据 —— 判定方式没有检测力")
+                f"对照组出现了 {errors or ['corrupted json']} 却仍然没丢数据 —— 判定方式没有检测力")
         else:
             self.skipTest("本轮未复现线程冲突（时序无争用），对照组不具结论性；"
                           "生产侧的守卫由 test_concurrent_writers_lose_nothing 承担")

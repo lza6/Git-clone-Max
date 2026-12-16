@@ -21,6 +21,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+# 中文输出在非 UTF-8 控制台（Windows 英文 runner 是 cp1252）会 UnicodeEncodeError，
+# 把已经通过的校验变成 exit 1（2026-12-16 CI packaging 实测）。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
+
 PACKAGE_ID = "lza6.Git-clone-Max"
 PUBLISHER = "lza6"
 PACKAGE_NAME = "Git-clone-Max"
