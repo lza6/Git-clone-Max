@@ -72,8 +72,38 @@ def _force_utf8_stdout() -> None:
             pass
 
 
+def _install_slot_excepthook() -> None:
+    """把 Qt 回调（信号槽/定时器）里逃出的异常打印到日志，而不是让进程无声死掉。
+
+    PyQt6 6.11 在没有自定义 `sys.excepthook` 时遇到回调内未捕获异常会直接终止
+    整个进程（本地实测 exit 127，Windows Server CI 上表现为 exit 1），且不保证
+    留下 traceback —— 快集在 module 中途消失、只留下半个 dot 流，无法定位。
+    套一层打印钩子后再交还原 hook；PyQt 检测到自定义 hook 时会走它并继续运行。
+    """
+    prev = sys.excepthook
+    if getattr(prev, "_gcm_fast_slot_hook", False):
+        return
+
+    def _hook(etype, value, tb):
+        try:
+            import traceback
+            print(f"[ci_run_fast] !! 未捕获异常（可能来自 Qt 回调）{etype.__name__}: "
+                  f"{value}\n" + "".join(traceback.format_exception(etype, value, tb)),
+                  flush=True)
+        except Exception:
+            pass
+        try:
+            prev(etype, value, tb)
+        except Exception:
+            pass
+
+    _hook._gcm_fast_slot_hook = True  # type: ignore[attr-defined]
+    sys.excepthook = _hook
+
+
 def main() -> int:
     _force_utf8_stdout()
+    _install_slot_excepthook()
     sys.path.insert(0, str(ROOT))
     # G69-18：**原生崩溃**（SIGSEGV / 0xC0000409）不会执行 atexit、也不会抛
     # Python 异常 —— 此时唯一的线索是 faulthandler 在信号处理里打出的 C 级栈。
