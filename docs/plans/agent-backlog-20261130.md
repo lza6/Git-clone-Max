@@ -3,6 +3,10 @@
 > **backlog 只是候选，未经主控评估不执行。** 本文件不改变任何代码、配置、测试或发布状态；
 > 条目进入里程碑前须按 `policy.md` 分级并重新评估适用性。前一轮 `agent-backlog-20261126.md`
 > 已登记项不重复立项（GitHub Immutable Releases 等旧结论仍成立）。
+>
+> **状态回填（2026-12-17）**：B1 faulthandler、B3 `core.longpaths`、B5 MCP 结构化输出均已随
+> v9.26.0（2026-11-30 当晚，commit `fc15c02`）交付；B5 的 2026-07-28 协议版本仍按
+> `agent-backlog-20261201.md` C 节挂起。下表保留为当时裁决快照。
 
 ## 0. 采集元信息
 

@@ -543,6 +543,9 @@ class GcmApiServer(ThreadingHTTPServer):
     sse_max: int = 16                 # G72：并发 SSE 订阅上限（超限 503 + Retry-After）
     request_queue_size = 128          # 默认 5 太小：并发调用会被内核直接拒绝
     daemon_threads = True             # 线程随进程退出，避免 shutdown 时挂住
+    # Windows 的 SO_REUSEADDR 允许后来者绑定同一端口（POSIX 语义相反）：开着它时
+    # 第二个 `--serve` 不会以退出码 2 失败，而是两个进程同时监听同一端口。
+    allow_reuse_address = sys.platform != "win32"
 
     def __init__(self, *args: Any, **kwargs: Any):
         # 必须在 `super().__init__` 之前创建：绑定失败时 socketserver 会在

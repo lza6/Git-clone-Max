@@ -130,5 +130,7 @@ bd prime                # Refresh Beads context
 
 本仓库的**唯一项目约定源**是 `CLAUDE.md`（含红线表、反假闭环、验证证据规则、目录职责）与
 `.agent/rules.md`（AI 协作铁律）；`policy.md` 是交付门禁；`.agent/memory/` 是历史审计/已知问题/
-已验证范围。非 Claude agent 在动手前至少读 `CLAUDE.md` 的 §5（红线）与 §6（已知边界）。
+已验证范围。非 Claude agent 在动手前至少读 `CLAUDE.md` 的 §0（开工前必读表）、§5（红线）与 §6（已知边界），
+`.agent/rules.md` 全文，`.agent/memory/{tested-scope,known-issues,decisions,change-index}.md`，
+以及 `.agent/skills/README.md`（按任务路由到对应技能）。
 

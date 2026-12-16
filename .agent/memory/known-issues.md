@@ -1,6 +1,6 @@
 ---
 topic: known-issues
-updated: 2026-12-16
+updated: 2026-12-17
 owner: memory-keeper
 ---
 # 已知问题与边界（known-issues）
@@ -17,16 +17,25 @@ owner: memory-keeper
 - **像素基线 2026-12-16 重定**：旧基线（commit `0d21097`）与自身代码不一致 —— 同一 commit 的
   临时工作树复跑 `ui_screenshot_audit.py` 同样差 31.8%，旧图 1440×900 缺常驻「快捷填充」行。
   现基线 == 当前代码产出（40 张）；此后视觉改动轮仍须 `update_ui_baseline.py --verify`。
-- **windows-latest 快集曾间歇静默 exit 1（2026-12-16 观测，根因未完全定位）**：rev25.1 起多次在
+- **windows-latest 快集间歇静默 exit 1（根因未定位，2026-12-16 晚复发）**：rev25.1 起多次在
   `test_themes` 第二用例后无 traceback 退出（同点曾打印裸 `MemoryError`，本地复现为 PyQt6 槽内未捕获异常
   默认终止进程 exit 127）。已加 `ci_run_fast.py` 槽异常钩子 + `QT_FORCE_STDERR_LOGGING=1`（Qt 无控制台时
-  qWarning/qFatal 写 OutputDebugString，abort 无遗言），run 49802847958 全绿。若再复现：先看 CI 日志里
-  新增的 Qt stderr 输出与 `[ci_run_fast] !! 未捕获异常` 行。
+  qWarning/qFatal 写 OutputDebugString，abort 无遗言），run 49802847958 全绿；但 2026-12-16 晚 run 49821272172
+  上连续两次复现，钩子与 Qt stderr 均无输出（说明不是槽内 Python 异常/qFatal 消息路径），同代码 run 49828638777
+  为绿 —— 非确定性、非 Rev26 引入。3d817c8 在 `scripts/ci_run_fast.py` 加 `_TracingResult` 逐用例打印
+  `[ci_run_fast] test <id>`：下次再死，日志最后一行即肇事用例（跟踪 beads-planning-3lm）。
+- **更新器「校验我下载的文件…」选 portable.zip 时用错哈希（backlog 20261216 C6，未修）**：
+  `gcm/app/updater.py` 的 `extract_release_sha256` 取 Release body 第一个 sha256（exe），而
+  `RELEASE_BODY.md` 同时列 exe 与 zip 两个哈希 → 用户选 zip 校验必然“不一致”。修法：
+  `release_fetch.ReleaseAsset` 补 `digest` 字段（先确认 `sha256:` 前缀），校验入口按所选资产取
+  digest，`null` 时回退 body 正则（beads-planning-268）。
 - **publish_release.py 发布后的服务端下载校验会撞 404**：draft→published 后立即下载验证会 404（传播延迟），
   脚本按 WARN 跳过并以独立下载复验补证（v9.27.2 实测：发布后几分钟 `curl -L` 200 且 sha256 一致）。
 - **v9.27.2 的 tag CI（run 49776126199）保持红**：失败在 `gen_winget_manifest.py` 打印中文的 cp1252
   `UnicodeEncodeError`（修复在 2d84c27 之后的 main 上，不属于该 tag）；Immutable Releases 下 tag/资产不可移动，
-  main 终态 CI run 49802847958 全绿。
+  main 终态 CI run 49814105071（`1805873`）与 49828638777（`3d817c8`，macos job 经 rerun 转绿）全绿。
+- **macOS/Windows hosted runner 分配拥塞（2026-12-16 晚外部环境）**：`test (macos-latest)` 两次在等待
+  runner 分配满 15 分钟后被 cancelled（0 个 step 开始），`gh run rerun --failed` 后转绿；不属于代码/配置失败。
 
 ## Rev25.1（9.27.1 加固后仍开放）
 

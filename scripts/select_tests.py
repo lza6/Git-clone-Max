@@ -161,4 +161,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # Windows runner 控制台是 cp1252，本脚本要打印中文说明；不处理会在 advisory 步骤里抛
+    # UnicodeEncodeError 并丢掉 run_unknown 行（2026-12-16 windows-latest 实测）。
+    for _s in (sys.stdout, sys.stderr):
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.exit(main(sys.argv[1:]))

@@ -26,6 +26,14 @@ python -m ruff check gcm && python -m mypy gcm
 ```
 - 真实构造一次 UI，断言控件存在 + 操作后**状态真的变了**（不是只有字段赋值）。
 
+## 证据要求
+- 定向测试命令与输出摘要、UI 真点击/截图结果、持久化落盘位置的证据路径写入验证记录或 `evidence/<task_id>.json`。
+- 改了行为同步 README / changelog 碎片 / `docs/验证记录-*`；未跑的真机项标「待验证」。
+
+## 回滚
+- 代码回滚：`git revert <sha>`；新增设置字段靠 `_DEFAULTS` 过滤未知键保证旧 `settings.json` 可读，持久化格式变更必须能读旧数据。
+- 涉及不可逆用户数据（迁移/清理）的改动必须带备份点与还原命令，并在 `audit-history.md` 留痕。
+
 ## 常见坑
 - 功能写了但没入口 / 入口存在但后端没消费 → 见 `decisions.md` D-04。
 - 设置项只写不读或只读不写 → 有守卫 `test_settings_ui_has_entry_for_previously_unreachable_fields`。

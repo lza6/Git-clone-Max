@@ -1,6 +1,8 @@
 # Agent 管理 Agent · 外部实践扫描 backlog（2026-11-26）
 
 > **backlog 只是候选，未经主控评估不执行。** 本文件不改变任何代码、配置、测试或发布状态；条目进入里程碑前须由主控按 `policy.md` 分级并重新评估适用性。
+>
+> **状态回填（2026-12-17）**：R1（GitHub Immutable Releases）已于 2026-11-30 开启并适配发布脚本（beads b1j closed）；L1（app.log 版本号+线程字段）已随 v9.26.0 交付（beads 7bo closed）。下表保留为当时裁决快照。
 
 ## 0. 采集元信息
 

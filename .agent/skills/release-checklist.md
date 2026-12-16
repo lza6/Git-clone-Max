@@ -1,5 +1,8 @@
 # 发布检查清单
 
+## 适用场景
+发版冻结：版本 bump → changelog 聚合 → 构建 → Release/tag → 发布后独立复验。
+
 ## 前置
 `.agent/memory/tested-scope.md` 全部通过；工作区干净。
 
@@ -32,8 +35,14 @@ QT_QPA_PLATFORM=offscreen ./.venv/Scripts/python.exe -m unittest   tests.test_g6
 - tag 指向的提交 `__version__` == tag（`git show <tag>:gcm/__init__.py`）。
 - CI 三平台全绿。
 
+## 证据要求
+- 产物字节数 + sha256、API digest 比对、独立下载复验（`curl --noproxy '*' -L` → 本地 sha256 → `health_check.py`）、
+  CI run id 与结论、`publish_release.py` 日志路径，全部落 `evidence/` 并写入 `docs/验证记录-<日期>.md`。
+- 发布后 CI 的 `packaging` job（tag/手动触发）结论一并记录；tag run 失败不得改写成成功。
+
 ## 回滚
-Release 可删除重发；tag 不重打（需要时升 patch）。
+Immutable Releases（2026-11-30 起）下 tag 与资产发布后不可改：发错包只能 bump 补丁版重发；
+tag 不重打；代码回滚用 `git revert <sha>`（不 reset、不 force push）。
 
 ## 常见坑
 - 旧 exe / 旧 zip 混在一起发布 → `build_portable_zip.py --check`。

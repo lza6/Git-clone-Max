@@ -59,11 +59,12 @@
 | 2.1/2.2 | prune 只报告/删除/黑名单 | 已用本地临时库真实跑通：no-clean 只报告（DB/目录不动）、prune 删 DB 不删目录、protected 永不删 | `evidence/rev20-prune-undo-e2e.json` |
 | 2.5 | 撤销链路数据恢复 | 已真实跑通：delete_repo → oplog → undo_record → 记录恢复 | `evidence/rev20-prune-undo-e2e.json` |
 | 3.1~3.3 | NVDA 真人流程 | **未执行**：NVDA 未安装 | — |
-| 3.4 | 深浅色/高对比度切换 | 已实测：light bg #f4f0e8 vs deep bg #0b0e10，QSS 随主题变化；状态 pill 7 形状+7 色互异 | 本轮主题冒烟输出 |
+| 3.4 | 深浅色切换 | 已实测：light bg #f4f0e8 vs deep bg #0b0e10，QSS 随主题变化；状态 pill 7 形状+7 色互异（**仅 light/deep 应用主题**；Windows 高对比度主题见 §三 第 4 项，未实测，归 beads `cuz`；auto→hc 逻辑已交付并有 `test_rev25_theme_contrast` 守卫） | 本轮主题冒烟输出 |
 | 3.5 | 焦点链/读屏命名 | 已实测：三页焦点链 35 控件全部存在；a11y/键盘/错误框 34 例回归绿 | `test_rev14_a11y` 等 |
 | 4.1 | exe 首启 | health_check `started_ok=true`, smoke_ms=1803 | `evidence/health_rev20.json` |
 | 4.2 | 真实克隆 | e2e_smoke 本地真克隆 PASS | `scripts/e2e_smoke.py` 输出 |
 | 4.3 | --diag 单独告警 | 自动守卫覆盖 | `test_g85_diag_alone` |
 | 4.4 | 备份失败三段式 | 未在本轮锁目录复现 | — |
+| 4.5 | GUI 文件校验后台化真机 soak（beads `5vj.3` 剩余项） | **未执行**：v9.27.2 已交付自动化部分（`test_g80_verify_file` 17 例 + ui-click 25 项 + 64MB 后台哈希 GUI 最大停顿 14.3ms）；真机 soak 与 `13k`/`cuz` 同批 | `evidence/rev26-bench-verify-async.json` |
 
 **结论**：本机硬件可覆盖项已实测；拔屏、贴靠真人操作、NVDA、触摸屏与破坏性 prune 仍需用户硬件/授权窗口，不得标完成。

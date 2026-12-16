@@ -115,6 +115,17 @@ class TestSelectTests(unittest.TestCase):
         self.assertEqual(res["tests"], [])
         self.assertTrue(res["run_unknown"], "推不出来时必须显式给 run_unknown，不能装作没事")
 
+    def test_cp1252_console_does_not_break_cn_output(self):
+        """Windows CI 控制台是 cp1252：打印中文说明不得让脚本以 UnicodeEncodeError 退出。"""
+        import os
+        env = dict(os.environ, PYTHONIOENCODING="cp1252")
+        r = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "select_tests.py"), "gcm/db/settings.py"],
+            cwd=str(ROOT), capture_output=True, env=env, timeout=120)
+        out = r.stdout.decode("utf-8", errors="replace")
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", errors="replace"))
+        self.assertIn("tests=", out)
+
 
 if __name__ == "__main__":
     unittest.main()

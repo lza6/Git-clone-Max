@@ -16,7 +16,7 @@
 | ID | 候选 | 关键事实 | 裁决 |
 |---|---|---|---|
 | C1 | 本地 venv 对齐 CI 的 Python 3.14 补丁版本 | whatsnew 3.14：0–4 为增量循环 GC，**3.14.5 回退 3.13 分代 GC**；CI 浮动取最新补丁、本地 3.14.3 → 本地/CI 不同 GC 策略，而本项目历史崩溃根因正是循环 GC 时机 | **列入下个修复批次（P2，需用户可选执行）**：升级 .venv 后用 `TestG69_18NoMainWindowRefCycle` + 快集 + 100 次主窗建销循环验证。升级前到 python.org 下载页核对 3.14.5 实际可用性 |
-| C2 | `auto` 主题跟随系统高对比度（Qt 6.10 `QAccessibilityHints.contrastPreference`） | 本机 PyQt6 6.11.0 绑定已存在（`NoPreference`）；`hc` 主题已有；缺口=auto 只读深浅色不读对比度 → 系统高对比下「系统控件高对比、自绘控件普通」两套视觉 | **列入下个里程碑候选（P2）**：`theme.resolve_theme_name` 单点 + `contrastPreferenceChanged` 接线 + 纯逻辑测试；需一次 Windows 真实高对比度人工验收（并入 cuz 真机项） |
+| C2 | `auto` 主题跟随系统高对比度（Qt 6.10 `QAccessibilityHints.contrastPreference`） | 本机 PyQt6 6.11.0 绑定已存在（`NoPreference`）；`hc` 主题已有；缺口=auto 只读深浅色不读对比度 → 系统高对比下「系统控件高对比、自绘控件普通」两套视觉 | **已交付（2026-12-11，v9.27.0 / Rev25 DS-1）**：`theme.resolve_theme_name` 单点 + 窗口激活重查 + `tests/test_rev25_theme_contrast.py`（10 例）；仅余 Windows 真机高对比目检（归 cuz） |
 | C3 | AGENTS.md 补 CLAUDE.md/.agent/rules.md 指针 | agents.md（Linux Foundation）已成跨 agent 标准；本仓 AGENTS.md 只有 beads 块，非 Claude agent 会漏读红线 | **本轮已执行（2026-12-01）**：托管块外追加「项目规则入口」节；`bd prime` 重生成后需复核指针存活 |
 
 ## 明确不建议（本轮评估后不做）

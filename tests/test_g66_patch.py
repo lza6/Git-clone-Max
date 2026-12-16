@@ -279,6 +279,23 @@ class TestHttpApiBindHardening(unittest.TestCase):
         finally:
             holder.close()
 
+    def test_second_server_same_port_rejected(self):
+        """另一个 gcm 服务占着端口时，第二个也必须绑定失败（serve 才会 exit 2）。
+
+        Windows 的 SO_REUSEADDR 允许后来者绑定同一端口：若沿用 HTTPServer 默认的
+        allow_reuse_address=True，第二个 `--serve` 会与第一个同时监听而非返回 2。
+        """
+        import tempfile
+
+        from gcm.http_api import create_server
+        d = tempfile.mkdtemp()
+        first = create_server("127.0.0.1:0", root=ROOT, data_dir=d)
+        self.addCleanup(first.server_close)
+        port = first.server_address[1]
+        with self.assertRaises(OSError):
+            second = create_server(f"127.0.0.1:{port}", root=ROOT, data_dir=d)
+            second.server_close()
+
 
 class TestCliEntrypointContract(unittest.TestCase):
     """G66-8：CLI 入口必须可用且不落进 GUI 分支。

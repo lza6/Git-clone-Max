@@ -1,6 +1,6 @@
 ---
 topic: audit-history
-updated: 2026-12-16
+updated: 2026-12-17
 owner: Auditor
 ---
 # 审计历史（audit-history）
@@ -262,3 +262,17 @@ owner: Auditor
 - **产出**：`workflow_status.md` Rev26 节、`.agent/memory/{audit-history,verified-scope,optimization-log,decisions,known-issues,tested-scope,change-index}.md`、
   `docs/验证记录-20261216.md` §5、`reports/change-report-20261216-rev26.html`（10 题测验）、`evidence/rev26-quiz.json`、
   `docs/plans/agent-backlog-20261216.md`、`.agent/skills/four-track-acceptance.md` 新增 CI 诊断坑。
+
+## 2026-12-17 · 终局审计第二轮（5 审计代理并行 + 对抗核验 31 条全确认）
+- **范围**：计划/验收/清单文档闭环度、Rev26 审计资产声明核验、最近 4 提交零容忍复审、技能/规则/记忆、真实命令复核。
+- **真问题（已修）**：
+  - `gcm/http_api.py` `GcmApiServer.allow_reuse_address = sys.platform != "win32"`：Windows 上第二个 `--serve` 与第一个同时绑定同端口（quickstart 承诺「端口占用 exit 2」不成立）；守卫 `test_second_server_same_port_rejected` + 负控复现；changelog 碎片 `serve-duplicate-bind-win32.fixed.md`。
+  - `scripts/select_tests.py` 入口 stdout/stderr 强制 UTF-8：windows-latest advisory 步骤曾抛 `UnicodeEncodeError` 丢 `run_unknown` 行（continue-on-error 掩盖）；守卫 `test_cp1252_console_does_not_break_cn_output`；碎片 `select-tests-cp1252-utf8.fixed.md`。
+  - 文档/账本：`docs/RELEASE_CHECKLIST.md` 截图 34→40 张、§1c 补 `5vj.3`/`y94`；`真机验收清单-Rev18.md` 3.4 限定为 light/deep + 新增 4.5 soak 行；`agent-backlog-20261216.md` C4「11→6 处」/359 行快照/头注 C2 状态；`agent-backlog-20261201.md` C2 标已交付 v9.27.0；20261130/20261126 backlog 头注状态回填；`weekly.md` 补 W51 Rev26；`计划书/UI-…-20261211.md` 回填文件校验线程化；`20261109/archive-manifest.md` 补缺口更正（汇总文档不存在）。
+  - 声明修正：`docs/验证记录-20261216.md` V5（TOTAL 81% 归 CI run 49814105071 ubuntu 日志，本机 r2 log 无 TOTAL 行）、V9（resources 5 项；9.27.2 重跑刷新 `realcalls-rev17.json`/`rev21-quickstart.json`，握手 v9.27.2）、V11（task 字段名沿用备注）、D2 误报计数（3 P2 + 3 P3 + 1 r2 注记）；HTML 报告覆盖率出处同步。
+  - 技能：7 个技能补齐 README 声称的章节骨架（适用场景/前置读取/验收/证据要求/回滚/常见坑）；`release-checklist`/`incident-rollback` 修正 Immutable Releases 下「可删除重发/撤回 Release」的过期说法。
+  - 规则：`.agent/rules.md` 补「先读技能索引」「零容忍审查」「禁止大幅重构」「回滚留痕」；`AGENTS.md` 最低阅读扩为 CLAUDE.md §0/§5/§6 + rules 全文 + memory 四文件 + skills README。
+  - 记忆：`known-issues.md` 补 C6（更新器 zip digest 取错哈希）与 windows 快集复发/`_TracingResult`；`tested-scope.md` 头注/历史标题清理 + 追加 12-17 节；`workflow_status.md`（本地）修正 windows 失败归属（两次均在 051f602 run 49821272172；3d817c8 的 windows 一次过）。
+  - beads：`7bo` 实已随 v9.26.0 交付 → closed；新增 `3lm`（windows 静默退出）、`268`（更新器 zip digest）。
+- **反驳记录**：WF-1（技能检查记录）经核验不成立（Rev20 节属历史快照，Rev23 已记录 12 技能结论）；其余 30 条 confirmed。CI-1/VERIFY-1 为既有代码真缺陷，本轮修复。
+- **产出**：`docs/验证记录-20261217.md`、`changelog.d/{serve-duplicate-bind-win32,select-tests-cp1252-utf8}.fixed.md`、`reports/change-report-20261216-rev26.html` 修订、`evidence/{realcalls-rev17.json,rev21-quickstart.json}` 刷新。

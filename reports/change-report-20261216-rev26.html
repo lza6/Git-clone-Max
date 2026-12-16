@@ -68,7 +68,7 @@ tag：<code>git tag vX &amp;&amp; git push origin vX</code> → CI 仅 <code>pac
 <tr><td>静态门禁</td><td class="ok">ruff 0 error · mypy Success（162 files）· DRIFT 0 · I18N OK</td></tr>
 <tr><td>定向回归（复审修复后）</td><td class="ok">Ran 168 · OK（<code>evidence/rev26-targeted-r2.log</code>）</td></tr>
 <tr><td>版本/文档守卫</td><td class="ok">Ran 86 · OK（skipped=1）</td></tr>
-<tr><td>全量快集 + 覆盖率（发版门禁）</td><td class="ok">Ran 2536 · 0F · 0E · skip 6 · TOTAL 81%（<code>evidence/rev26-fast-r2.log</code>）</td></tr>
+<tr><td>全量快集 + 覆盖率（发版门禁）</td><td class="ok">Ran 2536 · 0F · 0E · skip 6（<code>evidence/rev26-fast-r2.log</code>，只含逐模块测试输出）；TOTAL 81%（CI run 49814105071 ubuntu job coverage report：<code>TOTAL 22140 3727 5750 1014 81%</code>）</td></tr>
 <tr><td>UI 真点击 / 截图</td><td class="ok">25/25 pass（含 verify 禁用保持 150ms、成功/不一致弹窗、关窗日志隔离）· 40 张基线 verify exit 0</td></tr>
 <tr><td>真实调用（CLI/MCP/HTTP/E2E）</td><td class="ok">CLI 矩阵 8/8 · MCP/HTTP 3 OK + 三跳 PASS · git E2E 冒烟 PASS · dist exe 11/11 PASS（<code>evidence/exe-e2e-rev26.json</code>）</td></tr>
 <tr><td>压测/基准</td><td class="ok">回灌 p50 6.526ms / p95 8.975ms / max 10.934ms / over_100ms 0；64MB 异步校验期间 GUI 最大停顿 14.3ms</td></tr>

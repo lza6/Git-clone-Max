@@ -26,6 +26,10 @@ python -m ruff check gcm && python -m mypy gcm
 - 至少覆盖：正常 / 参数缺失 / 非法参数 / 权限不足 / 超时或外部失败。
 - 契约文档里的示例必须能**照抄跑通**。
 
+## 证据要求
+- 真实调用的命令、退出码与输出摘要写进 `evidence/<task_id>.json` 或验证记录；mock 覆盖与真实调用分开标注，不把 mock 写成真实服务结果。
+- 契约变更同步 `docs/agent-contract.md` 与 changelog 碎片；未执行的验证标「待验证」。
+
 ## 回滚
 契约变更需向后兼容；破坏性变更必须升 minor 并在 changelog 写明。
 

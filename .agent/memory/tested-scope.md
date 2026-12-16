@@ -1,10 +1,14 @@
 ---
 topic: tested-scope
-updated: 2026-11-30
+updated: 2026-12-17
 owner: Verifier
 ---
 # 已测试范围（tested-scope）
-## 0. 最新一次真实运行（2026-11-30 · Rev23，基线 v9.25.0 发布轮）
+
+> **最新记录在文件末尾**：`## 2026-12-17 · 终局审计第二轮` 与 `## 2026-12-16 · Rev26 / v9.27.2`。
+> 下方各节是历史运行记录（含早期重复的「最新」标题，已标为历史），勿当当前口径。
+
+## 历史轮次（2026-11-30 · Rev23，基线 v9.25.0 发布轮）
 
 | 项 | 命令 | 结果（实测） |
 |---|---|---|
@@ -61,7 +65,7 @@ owner: Verifier
 > 只需重跑 `test_ui_compact_visibility` + `test_rev13_adapt` + `test_g70_ui_upgrade`。
 
 
-## 0. 最新一次真实运行（2026-11-03 · v9.17.0 G83 批）
+## 历史轮次（2026-11-03 · v9.17.0 G83 批）
 
 | 项 | 命令 | 结果（实测） |
 |---|---|---|
@@ -523,4 +527,11 @@ EPIPE 还是 ECONNRESET 是 OS 内核时序决定的，同一平台都会变。�
   强制 UTF-8（Windows runner cp1252 打中文崩）；反证对照容忍半截 JSON（macOS）；`ci_run_fast.py` 装 Qt 槽异常钩子 +
   `QT_FORCE_STDERR_LOGGING=1`。main CI run **49802847958 全绿**（windows 2536 0F/0E skip12，三平台+slow+fast-smoke+
   e2e-smoke+perf-baseline success）。tag run 49776126199 因 Immutable Releases 不可重跑，红在修复前的打印编码。
+
+## 2026-12-17 · 终局审计第二轮（v9.27.2 代码 + 两处小修）
+- 守卫/文档/CI 相关 180 例：`unittest tests.test_publish tests.test_c1_wiring tests.test_g81_knowledge tests.test_g67_docs_freshness tests.test_g84_bump_version tests.test_g66_patch tests.test_g81_changelog tests.test_g80_hygiene` → Ran 180 OK (skipped=1)；`doc_drift_check` → DRIFT 0（审计前基线）。
+- 真实调用重跑（9.27.2 代码）：`scripts/realcalls_rev17.py` → VERDICT PASS，握手 v9.27.2（`evidence/realcalls-rev17.json` 刷新）；`scripts/realcalls_quickstart.py` → cli_dry_run / mcp_handshake / http_sse 3 OK（`evidence/rev21-quickstart.json` 刷新，`version_tail` 9.27.2）。
+- 新修 1：`GcmApiServer.allow_reuse_address = sys.platform != "win32"`（Windows 上第二个 `--serve` 不再抢占同端口，返回 2）；守卫 `tests.test_g66_patch.TestHttpApiBindHardening.test_second_server_same_port_rejected`（负控：`allow_reuse_address=True` 时二次绑定成功复现 bug）；`test_g56_api_extra/write/contract`、`test_g69_security_fixes` OK；ruff/mypy 绿。
+- 新修 2：`scripts/select_tests.py` 入口 stdout/stderr 强制 UTF-8（cp1252 控制台打中文不再 `UnicodeEncodeError`）；守卫 `tests.test_g84_quality_gates.TestSelectTests.test_cp1252_console_does_not_break_cn_output`（`PYTHONIOENCODING=cp1252` 子进程 exit 0）；负控：同环境直接 `print` 中文复现异常。
+- CI 终态（当时）：main @ `3d817c8` run 49828638777 success（windows 一次过；macos 两次 runner 分配取消后 rerun 绿）；`051f602` 的 run 49821272172 windows 在 `test_themes` 静默 exit 1 连续两次（051f602 与 3d817c8 之间唯一失败）。
 
