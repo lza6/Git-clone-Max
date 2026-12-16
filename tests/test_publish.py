@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import io
+import re
 import sys
 import tempfile
 import time as real_time
@@ -285,6 +286,57 @@ class TestEnsureRemoteTag(unittest.TestCase):
         repo = self._fake_repo(ref_exists=False, create_ok=False)
         pr._ensure_remote_tag(repo, "v4.2.0", "abc123")  # 不抛异常
         self.assertEqual(repo.created, [("refs/tags/v4.2.0", "abc123")])
+
+
+class TestReleaseWorkflowTriggers(unittest.TestCase):
+    """tag 提交必须真的触发 packaging；普通测试 job 不随 tag 重复跑。"""
+
+    @staticmethod
+    def _job_block(text: str, name: str) -> str:
+        match = re.search(
+            rf"(?ms)^  {name}:\n(.*?)(?=^  [a-z][a-z0-9-]*:\n|\Z)", text)
+        if match is None:
+            raise AssertionError(f"ci.yml 缺少 job：{name}")
+        return match.group(1)
+
+    def test_tag_push_reaches_packaging_only(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+
+        self.assertIn("    tags:\n      - 'v*'", workflow,
+                      "tag push 未进入 CI 事件入口")
+        packaging = self._job_block(workflow, "packaging")
+        self.assertIn("startsWith(github.ref, 'refs/tags/v')", packaging)
+        self.assertIn("github.event_name == 'workflow_dispatch'", packaging,
+                      "手动 workflow_dispatch 必须也能触发 packaging（文档如此承诺）")
+        self.assertNotIn("needs:", packaging,
+                         "packaging 不得依赖 tag 上会被跳过的 job，否则会被连带 skip")
+        jobs = re.findall(r"(?m)^  ([a-z][a-z0-9-]*):$", workflow.split("jobs:", 1)[1])
+        self.assertEqual(sorted(jobs),
+                         ["e2e-smoke", "fast-smoke", "packaging",
+                          "perf-baseline", "slow", "test"],
+                         "ci.yml job 集合变化——tag push 上哪些 job 会跑需重新确认")
+        for name in jobs:
+            if name == "packaging":
+                continue
+            block = self._job_block(workflow, name)
+            self.assertIn(
+                "if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v')",
+                block, f"{name} 会在 tag 提交上重复运行")
+
+    def test_release_docs_match_tag_trigger(self):
+        docs = (ROOT / "docs/RELEASE_CHECKLIST.md").read_text(encoding="utf-8")
+        self.assertIn("推送 `v*` tag（或手动 `workflow_dispatch`）", docs)
+        self.assertNotIn("打 `v*` tag 后 CI 会自动跑", docs)
+
+    def test_packaging_checks_version_only_and_checklist_pushes_tag(self):
+        """CI 新建 exe 的 sha 不可复现：packaging 只校版本/URL；tag 必须由 git push 发出。"""
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        packaging = self._job_block(workflow, "packaging")
+        self.assertIn("--check-version", packaging)
+        self.assertNotIn("gen_winget_manifest.py --out packaging/winget --check\n",
+                         packaging)
+        docs = (ROOT / "docs/RELEASE_CHECKLIST.md").read_text(encoding="utf-8")
+        self.assertIn("git tag vX.Y.Z && git push origin vX.Y.Z", docs)
 
 
 if __name__ == "__main__":

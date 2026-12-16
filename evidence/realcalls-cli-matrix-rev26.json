@@ -1,0 +1,48 @@
+{
+  "track": "realcalls-cli-matrix",
+  "version": "9.27.2",
+  "date": "2026-12-16",
+  "checks": [
+    {
+      "name": "diag exit0 & grade green",
+      "ok": true,
+      "detail": "rc=0 grade=绿（全部正常） bad=[]"
+    },
+    {
+      "name": "dry-run valid exit0",
+      "ok": true,
+      "detail": "rc=0"
+    },
+    {
+      "name": "dry-run preview_id 32hex",
+      "ok": true,
+      "detail": "preview_id='15069b52c0a748bbb941117578a3e7fe'"
+    },
+    {
+      "name": "dry-run mixed counts invalid=1",
+      "ok": true,
+      "detail": "rc=0 invalid=1"
+    },
+    {
+      "name": "empty input exit2",
+      "ok": true,
+      "detail": "rc=2"
+    },
+    {
+      "name": "fetch-release no-arg exit2",
+      "ok": true,
+      "detail": "rc=2"
+    },
+    {
+      "name": "fetch-release failure exit1",
+      "ok": true,
+      "detail": "rc=1 out='{\"ok\": false, \"error\": \"HTTP Error 404: Not Found\", \"repo\": \"gcm-acceptance-nonexistent-owner/gcm-no-such-repo-xyz\"}\\n'"
+    },
+    {
+      "name": "mcp disabled exit3",
+      "ok": true,
+      "detail": "rc=3"
+    }
+  ],
+  "verdict": "PASS"
+}

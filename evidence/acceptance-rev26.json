@@ -1,0 +1,92 @@
+{
+  "task": "acceptance-rev26",
+  "version": "9.27.2",
+  "date": "2026-12-16",
+  "verdict": "PASS",
+  "tracks": {
+    "ui": {
+      "status": "PASS",
+      "click_checks": 25,
+      "click_evidence": "evidence/ui-click-rev26.json",
+      "screenshots": 40,
+      "baseline_verify_exit": 0,
+      "evidence": [
+        "evidence/ui-screenshot-rev26.log",
+        "evidence/ui-screenshot-rev26-baseline.log",
+        "reports/ui-rev26"
+      ]
+    },
+    "realcalls": {
+      "status": "PASS",
+      "cli_matrix": "8/8",
+      "quickstart": "3/3 OK",
+      "mcp_rev17": "PASS",
+      "evidence": [
+        "evidence/realcalls-cli-matrix-rev26.json",
+        "evidence/rev21-quickstart.json",
+        "evidence/realcalls-rev17.json",
+        "evidence/rev26-quickstart.log",
+        "evidence/rev26-realcalls-rev17.log"
+      ]
+    },
+    "e2e": {
+      "status": "PASS",
+      "dist_checks": "11/11",
+      "exe_sha256": "efbf94ed5e0aa9a7e56cda1301a1fc8031a30e21afc7bd0a3f6201ad6f145d3d",
+      "exe_size": 43993253,
+      "zip_sha256": "4fbcb6449e59a5be029c506aa81fa7a8d4feb8aae4175a6c865128680a5f15d1",
+      "zip_size": 84303856,
+      "health_smoke_ms": 1803,
+      "evidence": [
+        "evidence/exe-e2e-rev26.json",
+        "evidence/rev26-e2e.log",
+        "evidence/rev26-e2e-smoke.log",
+        "evidence/v9272-health-local.json"
+      ]
+    },
+    "review": {
+      "status": "PASS",
+      "domains": {
+        "d1_git_service": ["CHANGES_REQUIRED", "CHANGES_REQUIRED", "PASS"],
+        "d2_ui_errors": ["CHANGES_REQUIRED", "PASS"],
+        "d3_ci_release": ["PASS"],
+        "d4_tests_docs": ["CHANGES_REQUIRED", "PASS"]
+      },
+      "evidence": [
+        "evidence/code-review-rev26-d1.md",
+        "evidence/code-review-rev26-d1-r2.md",
+        "evidence/code-review-rev26-d1-r3.md",
+        "evidence/code-review-rev26-d2.md",
+        "evidence/code-review-rev26-d2-r2.md",
+        "evidence/code-review-rev26-d3.md",
+        "evidence/code-review-rev26-d4.md",
+        "evidence/code-review-rev26-d4-r2.md"
+      ]
+    }
+  },
+  "deep_audit": "evidence/rev26-deep-audit.md",
+  "findings_fixed": [
+    "D1-P1 _repository_state invalid 判定过宽：.git+用户文件探测失败改判 unknown 不清理；_git_out 加 -c core.longpaths=true（gcm/git/service.py）",
+    "D1-P2 本地 upstream(remote=.) 拼出 ./main：_resolve_remote_ref 改 %(upstream:short)，_configured_remote_ref 对 remote=. 返回分支短名",
+    "D3-P3 test_publish 补 packaging 无 needs / job 集合 / 全量 skip-if / workflow_dispatch 断言",
+    "D4-P2 CLAUDE.md _ACCEPTED_OVERSIZED 改名 ACCEPTED_OVERSIZED（与 dev_metrics 单源一致）",
+    "D4-P3 4 个预算耗尽测试补 seen 断言（证明 run_git_ui 真被调用）",
+    "D4-P3 ui_click_acceptance verify 禁用检查改为 gate 未放开期间 QTest.qWait(150) 后断言",
+    "D4-P3 verify_late_result_logged 改为 logs_before+1 且末条文本匹配（与 check 11 隔离）"
+  ],
+  "false_positives_rebutted": [
+    "D1-P3 mirror_probe_timeout<=0 报预算耗尽：GitService.__init__(service.py:637)、engine.py:168、settings_panel.py:373 均 max(1.0, float(x or 8.0))，UI spinbox 3..60；仅构造后直接改属性才可达，不受支持用法（第 3 轮复审确认 PASS）",
+    "D2-P2 open_settings 无消费方：failure_panel.py:256 与 error_dialog.py:57 已按 kind in ('open_settings','switch_mirror') 统一消费",
+    "D2-P2 categorize_failure/failure_category_label 未处理 CAT_BUDGET：二者直接委托 errors.classify_error / category_label（category_label 已加 CAT_BUDGET 分支）",
+    "D2-P2 _is_budget_text 可能大小写敏感/不存在：service.py:142-144 存在且对英文 .lower() 后匹配 time budget",
+    "D2-P3 btn_verify_file 属性名不存在：settings_groups.py:495 定义并连接 verify_downloaded_file",
+    "D2-P3 线程启动失败分支未经 _can_show_modal：同步 GUI 栈内无事件循环让出，_close_requested 不可能在此刻翻转",
+    "D2-P3 on_file_verified 的 suppress 包住日志导入：仅关窗瞬间路径，按钮/状态栏恢复在 suppress 之外先执行",
+    "D2-r2 注记 closeEvent ignore 后未复位 _close_requested：设置点在 busy 确认早退之后（main_window.py:3530-3551），既有行为成立"
+  ],
+  "known_limits": [
+    "y94 许可证拍板、13k 多显示器真机、cuz NVDA/撤销真机仍待人工",
+    "同步重操作（数据目录迁移/清理历史/导入元数据）仍在 GUI 线程",
+    "校验下载文件的期望 sha 不落盘：重启后需先点检查更新"
+  ]
+}

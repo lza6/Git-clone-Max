@@ -25,7 +25,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from ..git.service import _is_networkish_error
+from ..git.service import _is_budget_text, _is_networkish_error
+from ..i18n import tr
 from ..util.redact import redact
 
 # 与 ui/failure_panel.py 的历史常量保持一致，避免旧调用方/测试失效。
@@ -36,6 +37,7 @@ CAT_LOCAL = "local"
 CAT_OTHER = "other"
 CAT_NOT_FOUND = "not_found"
 CAT_CANCELLED = "cancelled"
+CAT_BUDGET = "budget"
 
 _CATEGORY_LABELS = {
     CAT_NETWORK: "网络",
@@ -107,6 +109,7 @@ _CATEGORY_ACTION_KIND = {
     CAT_LOCAL: "copy_diag",        # 磁盘满/占用：先看现场（诊断包里有路径与错误）
     CAT_NOT_FOUND: "none",         # 404：仓库没了，重试无意义
     CAT_CANCELLED: "none",
+    CAT_BUDGET: "open_settings",   # 单仓时间预算用尽：去设置页提高预算
     CAT_OTHER: "copy_diag",        # 分类器不认识：把现场带走
 }
 
@@ -238,7 +241,14 @@ def _status_code(text: str) -> Optional[int]:
 def _make(category: str, code: str, *, retryable: bool,
           http_status: Optional[int] = None, raw: str = "",
           extra: Optional[dict[str, Any]] = None) -> ErrorInfo:
-    title, cause, action = _CATEGORY_TEXT[category]
+    if category == CAT_BUDGET:
+        title, cause, action = (
+            tr("单仓时间预算已用尽"),
+            tr("本次仓库操作已达到设置中的单仓时间预算。"),
+            tr("可在网络稳定后重试，或在设置页提高「单仓时间预算」。"),
+        )
+    else:
+        title, cause, action = _CATEGORY_TEXT[category]
     return ErrorInfo(
         category=category,
         code=code,
@@ -255,6 +265,8 @@ def _make(category: str, code: str, *, retryable: bool,
 
 
 def category_label(category: str) -> str:
+    if category == CAT_BUDGET:
+        return tr("时间预算用尽")
     return _CATEGORY_LABELS.get(category, _CATEGORY_LABELS[CAT_OTHER])
 
 
@@ -277,6 +289,9 @@ def classify_error(message: str, detail: str = "",
     # 1) 取消
     if "已取消" in text or "cancelled" in low or "canceled" in low:
         info = result(CAT_CANCELLED, "cancelled", False)
+    # 1.5) 单仓时间预算耗尽：不是瞬时网络故障；自动重投还会撞同一份预算，交给用户调预算/手动重试
+    elif _is_budget_text(text):
+        info = result(CAT_BUDGET, "time_budget", False)
     # 2) 磁盘/配额
     elif any(k in low for k in _DISK_KEYWORDS):
         info = result(CAT_LOCAL, "disk_full", False)

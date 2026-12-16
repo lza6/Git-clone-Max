@@ -190,7 +190,7 @@ def default_runner(url: str, timeout: float,
         proc = subprocess.run(
             ["git", "-c", "credential.helper=", "-c", "http.extraHeader=",
              "ls-remote", "--exit-code", url, "HEAD"],
-            capture_output=True, text=True, timeout=max(1.0, float(timeout)),
+            capture_output=True, text=True, timeout=max(0.05, float(timeout)),
             encoding="utf-8", errors="replace", env=_probe_env(env),
         )
         elapsed = int((time.time() - started) * 1000)

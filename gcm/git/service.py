@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -29,6 +30,7 @@ from ..app.mirrors import (
     normalize_mirror_prefix,
     requires_credentials,
 )
+from ..i18n import tr
 from ..models import RepoSpec, StreamChunk, SyncAction, SyncResult, SyncStatus
 
 LineCallback = Callable[[StreamChunk], None]
@@ -97,7 +99,7 @@ def _is_dirty(git_dir: str) -> bool:
         return True
 
 
-def _divergence_info(git_dir: str) -> tuple[int, int]:
+def _divergence_info(git_dir: str, remote_ref: str = "@{upstream}") -> tuple[int, int]:
     """返回本地与上游的分叉信息 (ahead, behind)。
 
     ahead  = 本地领先上游的提交数（@{upstream}..HEAD）
@@ -117,10 +119,10 @@ def _divergence_info(git_dir: str) -> tuple[int, int]:
             pass
         return 0
 
-    return _count("@{upstream}..HEAD"), _count("HEAD..@{upstream}")
+    return _count(f"{remote_ref}..HEAD"), _count(f"HEAD..{remote_ref}")
 
 
-def _detect_conflict(git_dir: str) -> tuple[bool, str]:
+def _detect_conflict(git_dir: str, remote_ref: str = "@{upstream}") -> tuple[bool, str]:
     """检测本地是否已有会阻止 fast-forward 的改动。
 
     语义：**仅检测本地工作树/已提交的「脏」状态**；本地领先远端（ahead>0）能否
@@ -131,10 +133,15 @@ def _detect_conflict(git_dir: str) -> tuple[bool, str]:
     if not _is_dirty(git_dir):
         return False, ""
     # 有未提交改动：若本地领先上游，则 pull 必然受阻
-    ahead, _ = _divergence_info(git_dir)
+    ahead, _ = _divergence_info(git_dir, remote_ref)
     if ahead > 0:
         return True, f"本地领先上游 {ahead} 个提交且存在未提交改动"
     return False, ""
+
+
+def _is_budget_text(text: str) -> bool:
+    """是否为单仓时间预算耗尽类文案（中英文两种界面都要认得）。"""
+    return "时间预算" in (text or "") or "time budget" in (text or "").lower()
 
 
 def _classify_failure(tail: str) -> tuple:
@@ -144,6 +151,12 @@ def _classify_failure(tail: str) -> tuple:
     仓库类、网络类之外的明确提示；不改变原有 retry 逻辑（由 _is_networkish_error 把关）。
     """
     t = (tail or "").lower()
+    if _is_budget_text(tail):
+        return (
+            tr("单仓时间预算已用尽"),
+            tr("本次仓库操作已达到设置中的单仓时间预算。可在网络稳定后重试，"
+               "或在设置页提高「单仓时间预算」。"),
+        )
     # G71-3 / Rev24：先用 classify_error（唯一事实源）对**原始 git 输出**判类，
     # 再做人类文案。原实现只认平台/网络两族，`fatal: ... 403/404` 被
     # _is_networkish_error 吸成「网络连接失败（可自动重试）」—— 违反
@@ -259,6 +272,11 @@ def _is_networkish_error(text: str) -> bool:
     return any(k in t for k in net)
 
 
+def _budget_retry_allowed(deadline: float | None, delay: float) -> bool:
+    """重试退避也必须落在同一仓库截止点内。"""
+    return deadline is None or time.monotonic() + max(0.0, delay) <= deadline
+
+
 def _kill_tree(proc: subprocess.Popen) -> None:
     """尽量终止 git 整棵进程树（Windows 用 taskkill /T /F）。
 
@@ -321,6 +339,7 @@ def run_git_ui(cmd: Iterable[str], cwd: str, on_line: LineCallback,
                progress_detail: Optional[Callable[[str], None]] = None,
                thread_probe: Optional[Callable[[threading.Thread], None]] = None,
                budget: float | None = None,
+               budget_deadline: float | None = None,
                before_retry: Optional[Callable[[], None]] = None,
                ) -> tuple[int, str]:
     """运行 git 命令并实时转发输出，带超时与整树终止。
@@ -329,8 +348,9 @@ def run_git_ui(cmd: Iterable[str], cwd: str, on_line: LineCallback,
     `progress_detail`：可选回调，收到速率/对象数等附加进度文本（如 "7.03 MiB/s 7124"）。
     `thread_probe`：测试钩子（默认 None），join 判定前后各回调一次读线程引用；
     生产调用方不传，仅用于单测观察读线程生命周期，属向后兼容扩展。
-    `budget`：A5-3/C-10 每仓库总时间预算（秒）—— 降级链每档开始前检查剩余预算，
-    超预算如实报「已用尽时间预算」，不再让「600s×3 重试×4 候选」叠出 50-60 分钟。
+    `budget`：向后兼容的单次相对预算（秒）。新调用方应传 `budget_deadline`。
+    `budget_deadline`：同一仓库跨多次 run_git_ui 的绝对 time.monotonic() 截止点。
+    每轮命令的 timeout 会被裁剪到剩余预算，降级链不能重新获得整份额度。
     `before_retry`：G85-① 重试前回调（克隆场景=清半成品残留目录）。不设时原样重跑
     —— 对 clone 而言残留目录会让重试必撞 `already exists`（2026-11-14 实测：
     任务[9] LFS 下载撞 600s 超时，重试秒败且错误分类被污染）。
@@ -346,18 +366,26 @@ def run_git_ui(cmd: Iterable[str], cwd: str, on_line: LineCallback,
     max_attempts = max(1, retries + 1)
     rc = -1
     # A5-3/C-10：批次级时间预算起点（降级链每档开始前检查）
-    budget_started = time.time()
-    budget_deadline = (budget_started + budget) if budget and budget > 0 else None
+    wall_started = time.time()
+    budget_started = time.monotonic()
+    if budget_deadline is None and budget and budget > 0:
+        budget_deadline = budget_started + budget
+
     while attempts < max_attempts:
-        if budget_deadline is not None and time.time() > budget_deadline:
-            on_line(StreamChunk(
-                index=0,
-                text=f"已用尽时间预算（{budget:.0f}s），跳过重试（{label}）",
-                level="warn"))
-            rc = -1
-            break
-        start = time.time()
-        deadline = (start + timeout) if timeout else None
+        attempt_timeout = timeout if timeout and timeout > 0 else None
+        if budget_deadline is not None:
+            remaining = budget_deadline - time.monotonic()
+            if remaining <= 0:
+                on_line(StreamChunk(
+                    index=0,
+                    text=tr("已用尽时间预算，未启动命令（{label}）").format(label=label),
+                    level="warn"))
+                rc = -1
+                break
+            if attempt_timeout is None or remaining < attempt_timeout:
+                attempt_timeout = remaining
+        start = time.monotonic()
+        deadline = (start + attempt_timeout) if attempt_timeout else None
         proc = subprocess.Popen(
             cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1,
@@ -380,7 +408,7 @@ def run_git_ui(cmd: Iterable[str], cwd: str, on_line: LineCallback,
                         cancelled_flag = True
                         _kill_tree(proc)
                         break
-                    if timeout and time.time() - start > timeout:
+                    if attempt_timeout and time.monotonic() - start > attempt_timeout:
                         timed_out = True
                         _kill_tree(proc)
                         break
@@ -433,7 +461,7 @@ def run_git_ui(cmd: Iterable[str], cwd: str, on_line: LineCallback,
                 pass
             except Exception:
                 break
-            now_ts = time.time()
+            now_ts = time.monotonic()
             if cancelled_flag or cancelled():
                 if not cancelled_flag:
                     cancelled_flag = True
@@ -494,17 +522,14 @@ def run_git_ui(cmd: Iterable[str], cwd: str, on_line: LineCallback,
             break
 
         if timed_out:
-            budget_left_ok = not (
-                budget_deadline is not None
-                and time.time() + backoff[attempts if attempts < len(backoff) else -1]
-                > budget_deadline)
+            delay = backoff[attempts] if attempts < len(backoff) else backoff[-1]
+            budget_left_ok = _budget_retry_allowed(budget_deadline, delay)
             if budget_deadline is not None and not budget_left_ok:
                 on_line(StreamChunk(
                     index=0,
-                    text=f"已用尽时间预算（{budget:.0f}s），不再重试（{label}）",
+                    text=tr("已用尽时间预算，不再重试（{label}）").format(label=label),
                     level="warn"))
             if attempts < max_attempts - 1 and not cancelled() and budget_left_ok:
-                delay = backoff[attempts] if attempts < len(backoff) else backoff[-1]
                 if before_retry is not None:
                     try:
                         before_retry()
@@ -533,6 +558,12 @@ def run_git_ui(cmd: Iterable[str], cwd: str, on_line: LineCallback,
             tail = "\n".join(log[-8:]) if log else ""
             if _is_networkish_error(tail) and attempts < max_attempts - 1:
                 delay = backoff[attempts] if attempts < len(backoff) else backoff[-1]
+                if not _budget_retry_allowed(budget_deadline, delay):
+                    on_line(StreamChunk(
+                        index=0,
+                        text=tr("剩余时间预算不足，不再重试（{label}）").format(label=label),
+                        level="warn"))
+                    break
                 if before_retry is not None:
                     try:
                         before_retry()
@@ -555,7 +586,7 @@ def run_git_ui(cmd: Iterable[str], cwd: str, on_line: LineCallback,
     try:
         from ..app import git_command_log as _gcl
         _gcl.record(label, list(cmd), rc,
-                    int((time.time() - budget_started) * 1000), log)
+                    int((time.time() - wall_started) * 1000), log)
     except Exception:
         pass  # 观测失败不影响主流程
     return rc, last_progress
@@ -825,6 +856,25 @@ class GitService:
         if ok or is_transient_probe_error(err):
             mark_probe_health(prefix, ok)
 
+    def _probe_mirror(self, url: str, prefix: str,
+                      budget_deadline: float | None,
+                      env: dict | None) -> tuple:
+        """在仓库截止点内探测镜像；返回 (ok, ms, err)。
+
+        超时被预算裁剪过且失败的结果不写健康表 —— 否则一次预算耗尽的探测会把
+        仍可用的前缀记黑 120 秒，拖累其它仓库。
+        """
+        configured = self.mirror_probe_timeout
+        probe_timeout = self._bounded_network_timeout(configured, budget_deadline)
+        if probe_timeout <= 0:
+            return False, 0, tr("已用尽时间预算")
+        clipped = probe_timeout < configured
+        ok, ms, err = probe_git_url(
+            url, probe_timeout, cancelled=self.cancelled, env=env)
+        if not (clipped and not ok):
+            self._mark_probe_result(prefix, ok, err)
+        return ok, ms, err
+
     def _mirror_env(self) -> dict[str, str]:
         """镜像相关子进程的环境：只带网络设置与代理，禁用交互式凭据提示。
 
@@ -934,7 +984,17 @@ class GitService:
             return ""
         return f"{prefix}/{source_url}"
 
-    def _resolve_clone_url(self, source_url: str) -> str:
+    def _bounded_network_timeout(self, configured: float,
+                                 budget_deadline: float | None) -> float:
+        if budget_deadline is None:
+            return max(0.0, float(configured))
+        remaining = budget_deadline - time.monotonic()
+        if remaining <= 0:
+            return 0.0
+        return min(max(0.0, float(configured)), remaining)
+
+    def _resolve_clone_url(self, source_url: str,
+                           budget_deadline: float | None = None) -> str:
         """按优先级探测镜像，返回**实际用于克隆**的 URL（源站兜底）。
 
         探测用短超时 `git ls-remote`（见 `mirror_probe`）。这一步同时解决两件事：
@@ -966,9 +1026,11 @@ class GitService:
             return source_url
         for cand in healthy:
             prefix = self._prefix_of(cand, source_url)
-            ok, ms, err = probe_git_url(cand, self.mirror_probe_timeout,
-                                        cancelled=self.cancelled, env=env)
-            self._mark_probe_result(prefix, ok, err)
+            if self._bounded_network_timeout(
+                    self.mirror_probe_timeout, budget_deadline) <= 0:
+                self._emit(tr("单仓时间预算已用尽，停止镜像探测"), "warn")
+                return source_url
+            ok, ms, err = self._probe_mirror(cand, prefix, budget_deadline, env)
             if self.cancelled():
                 return source_url
             if ok:
@@ -1050,17 +1112,22 @@ class GitService:
                 out.append(url)
         return out
 
-    def _precheck_reachable(self, url: str) -> tuple[bool, str]:
+    def _precheck_reachable(self, url: str,
+                            budget_deadline: float | None = None) -> tuple[bool, str]:
         """G38-3 远端可达性预检：git ls-remote --exit-code <url> HEAD（10s 超时）。
 
         返回 (可达, 错误文本)。任何异常/非 0 退出码 → 不可达。
         """
         import subprocess as _sp
+        probe_timeout = self._bounded_network_timeout(10.0, budget_deadline)
+        if probe_timeout <= 0:
+            return False, tr("已用尽时间预算")
         try:
             proc = _sp.run(
                 ["git", "ls-remote", "--exit-code", url, "HEAD"],
-                capture_output=True, text=True, timeout=10,
+                capture_output=True, text=True, timeout=probe_timeout,
                 encoding="utf-8", errors="replace", env=self._env(),
+                creationflags=_CREATE_FLAGS,
             )
             if proc.returncode == 0:
                 return True, ""
@@ -1075,7 +1142,7 @@ class GitService:
 
         绝不删非空且无 .git 的目录——那可能是用户资料或他人正在写入的成果。
         """
-        try:
+        with contextlib.suppress(Exception):
             if not repo_dir.exists():
                 return
             is_partial_git = (repo_dir / ".git").exists()
@@ -1085,8 +1152,6 @@ class GitService:
             else:
                 # 非空且非 git 目录：保守起见不动，仅记录
                 self._emit(f"[警告] 目录非空且非 git 仓库，保留不清理：{repo_dir.name}", "warn")
-        except Exception:
-            pass
 
     def _repo_dir(self, spec: RepoSpec) -> Path:
         # 导入仓库优先用其真实本地路径
@@ -1141,14 +1206,67 @@ class GitService:
     # ------------------------------------------------------------ 主入口
     # ------------------------------------------------------- G80-B4 检出校验
     def _git_out(self, args: list) -> tuple:
-        """跑一条只读 git 命令，返回 (rc, stdout)。永不抛（探针不该带崩整批）。"""
+        """跑一条只读 git 命令，返回 (rc, stdout, stderr)。永不抛（探针不该带崩整批）。"""
         import subprocess as _sp
         try:
-            r = _sp.run(["git", *args], capture_output=True, text=True,
-                        encoding="utf-8", errors="replace", timeout=20)
-            return (r.returncode, (r.stdout or "").strip())
+            r = _sp.run(["git", *_LONG_PATH_FLAG, *args], capture_output=True, text=True,
+                        encoding="utf-8", errors="replace", timeout=20,
+                        creationflags=_CREATE_FLAGS)
+            return (r.returncode, (r.stdout or "").strip(), (r.stderr or "").strip())
         except Exception:  # noqa: BLE001 - 探针失败按"未知/不判定"处理，见调用方
-            return (-1, "")
+            return (-1, "", "")
+
+    @staticmethod
+    def _trust_error(err: str) -> bool:
+        """git 因目录归属/安全目录拒绝执行（safe.directory）—— 仓库本身可能完全正常。"""
+        e = (err or "").lower()
+        return "dubious ownership" in e or "safe.directory" in e
+
+    @staticmethod
+    def _has_user_entries(repo_dir: Path) -> bool:
+        """目录里除 `.git` 外是否还有文件（读不了时按「有」处理，保守不清理）。"""
+        entries = True
+        with contextlib.suppress(OSError):
+            entries = any(p.name != ".git" for p in repo_dir.iterdir())
+        return entries
+
+    def _repository_state(self, repo_dir: Path) -> str:
+        """返回 worktree / bare / invalid / unknown / missing，不用 HEAD 判断有效性。
+
+        unknown = 探测失败（超时/权限/安全目录拒绝/已有 .git 且带用户文件时 git 报错），
+        调用方不得据此清理目录；invalid 只用于「确实不是目标仓库且清理不会丢用户文件」：
+        空目录、无 .git 的半成品目录、只剩不完整 .git 元数据的目录。
+        """
+        if not repo_dir.is_dir():
+            return "missing"
+        has_git_entry = (repo_dir / ".git").exists()
+        bare_rc, bare, bare_err = self._git_out(
+            ["-C", str(repo_dir), "rev-parse", "--is-bare-repository"])
+        if bare_rc == -1 or self._trust_error(bare_err):
+            return "unknown"
+        if bare_rc != 0:
+            if has_git_entry and self._has_user_entries(repo_dir):
+                return "unknown"
+            return "invalid"
+        if bare == "true":
+            rc, raw, raw_err = self._git_out(
+                ["-C", str(repo_dir), "rev-parse", "--absolute-git-dir"])
+        else:
+            rc, raw, raw_err = self._git_out(
+                ["-C", str(repo_dir), "rev-parse", "--show-toplevel"])
+        if rc == -1 or self._trust_error(raw_err):
+            return "unknown"
+        if rc != 0 or not raw:
+            if has_git_entry and self._has_user_entries(repo_dir):
+                return "unknown"
+            return "invalid"
+        expected = os.path.normcase(str(repo_dir.resolve()))
+        actual = os.path.normcase(str(Path(raw).resolve()))
+        if actual != expected:
+            if has_git_entry and self._has_user_entries(repo_dir):
+                return "unknown"
+            return "invalid"
+        return "bare" if bare == "true" else "worktree"
 
     def _probe_checkout(self, repo_dir: Path) -> str:
         """判断工作树是否真的检出了：返回 "ok" / "missing" / "skip"。
@@ -1162,17 +1280,14 @@ class GitService:
         - "missing"：非裸仓库，但工作树里除 `.git` 外**一个条目都没有**；
         - "ok"：其余情况。
         """
-        if not repo_dir.is_dir():
+        state = self._repository_state(repo_dir)
+        if state == "missing":
             return "missing"
-        if not (repo_dir / ".git").exists():
-            # 裸仓库没有 `.git` 子目录；用 git 自己确认，避免把 worktree/submodule 误判
-            rc, out = self._git_out(["-C", str(repo_dir), "rev-parse", "--is-bare-repository"])
-            if rc == 0 and out == "true":
-                return "skip"
-            return "missing"
-        rc, out = self._git_out(["-C", str(repo_dir), "rev-parse", "--is-bare-repository"])
-        if rc == 0 and out == "true":
+        if state in ("bare", "unknown"):
+            # unknown：探测失败时不冤判「未检出」，交由后续同步如实报错
             return "skip"
+        if state != "worktree":
+            return "missing"
         try:
             entries = [p for p in repo_dir.iterdir() if p.name != ".git"]
         except OSError:
@@ -1208,7 +1323,10 @@ class GitService:
 
     def sync(self, spec: RepoSpec) -> SyncResult:
         """统一入口：存在则增量更新，不存在则克隆。"""
-        res = self._sync_inner(spec)
+        budget_deadline = (
+            time.monotonic() + self.time_budget if self.time_budget > 0 else None
+        )
+        res = self._sync_inner(spec, budget_deadline=budget_deadline)
         # C3-4：检出校验单独计时（`_finalize_checkout` 会递归 stat 工作树，
         # 大仓/杀软环境下这一段可能比 fetch 还慢）
         _t0 = time.time()
@@ -1241,7 +1359,97 @@ class GitService:
                 from ..app.applog import warn as _warn
                 _warn(f"阶段耗时埋点失败（{name}）：{e}")
 
-    def _sync_inner(self, spec: RepoSpec) -> SyncResult:
+    def _finish_budget_failure(self, res: SyncResult) -> SyncResult:
+        """把仓库截止点耗尽收敛成统一失败结果。"""
+        res.status = SyncStatus.FAILED
+        res.action = SyncAction.FAILED
+        res.message = tr("单仓时间预算已用尽")
+        res.detail = tr(
+            "本次仓库操作已达到设置中的单仓时间预算。可在网络稳定后重试，"
+            "或在设置页提高「单仓时间预算」。")
+        res.ended = time.time()
+        res.duration_ms = int((res.ended - res.started) * 1000)
+        self._emit(res.message, "warn")
+        return res
+
+    def _budget_exhausted(self, budget_deadline: float | None) -> bool:
+        return (budget_deadline is not None
+                and time.monotonic() >= budget_deadline)
+
+    def _stop_after_failed_git(self, res: SyncResult,
+                               budget_deadline: float | None) -> bool:
+        """命令非零退出后，把取消/预算耗尽收敛为终态并返回 True。"""
+        if self.cancelled():
+            res.status = SyncStatus.CANCELLED
+            res.action = SyncAction.CANCELLED
+            res.message = _MSG_CANCELLED
+            return True
+        if self._budget_exhausted(budget_deadline):
+            self._finish_budget_failure(res)
+            return True
+        return False
+
+    @staticmethod
+    def _rmtree_readonly(path: Path) -> None:
+        """Windows 上 git 对象文件可带只读属性，默认 rmtree 会失败；清只读位后重试。"""
+        import stat as _stat
+
+        def _onerror(func, p, _exc):
+            with contextlib.suppress(OSError):
+                os.chmod(p, _stat.S_IWRITE)
+            with contextlib.suppress(OSError):
+                func(p)
+
+        shutil.rmtree(path, onerror=_onerror)
+
+    def _prepare_invalid_repo(self, spec: RepoSpec, repo_dir: Path,
+                              res: SyncResult) -> SyncResult | None:
+        """清理可安全重建的坏目录；返回终态结果表示应停止同步。"""
+        self._emit(f"[警告] 发现不完整目录 {repo_dir.name}，尝试清理后重新克隆", "warn")
+        # local_path 可由导入元数据提供。只对工具管理的目标路径递归删除；
+        # 外部路径只有空目录或 .git 残片才可重建，含用户文件时保守失败。
+        # 进入本函数的目录已由 _repository_state 明确判定 invalid（探测失败走 unknown
+        # 分支、不清理），不会把探测超时/安全目录拒绝的合法仓库送到这里。
+        if not spec.local_path:
+            with contextlib.suppress(Exception):
+                try:
+                    shutil.rmtree(repo_dir)
+                except OSError:
+                    self._rmtree_readonly(repo_dir)
+            if repo_dir.exists():
+                res.status = SyncStatus.FAILED
+                res.action = SyncAction.FAILED
+                res.message = tr("无法清理残留目录")
+                res.detail = tr("{path} 仍被占用或权限不足，请关闭相关进程后重试。").format(
+                    path=repo_dir)
+                res.ended = time.time()
+                return res
+            return None
+
+        visible = [repo_dir]
+        with contextlib.suppress(OSError):
+            visible = [p for p in repo_dir.iterdir() if p.name != ".git"]
+        if visible:
+            res.status = SyncStatus.FAILED
+            res.action = SyncAction.FAILED
+            res.message = "目录已存在且非本工具克隆（已保留不清理）"
+            res.detail = (f"{repo_dir} 非空且不是 git 仓库，"
+                          "已跳过删除以免误删用户数据")
+            res.ended = time.time()
+            return res
+        self._safe_rmtree_partial(repo_dir)
+        if repo_dir.exists():
+            res.status = SyncStatus.FAILED
+            res.action = SyncAction.FAILED
+            res.message = tr("无法清理不完整 Git 元数据")
+            res.detail = tr("{path} 的 .git 残片仍被占用，请关闭相关进程后重试。").format(
+                path=repo_dir)
+            res.ended = time.time()
+            return res
+        return None
+
+    def _sync_inner(self, spec: RepoSpec,
+                    budget_deadline: float | None = None) -> SyncResult:
         """原 `sync` 主体（G80-B4 拆出，便于在唯一出口做检出校验）。"""
         res = SyncResult(spec=spec, status=SyncStatus.RUNNING)
         repo_dir = self._repo_dir(spec)
@@ -1261,9 +1469,12 @@ class GitService:
         # 不必等满 clone/fetch 超时。仅对含远端 URL 的仓库执行。
         if self.precheck_remote and not spec.is_local and spec.url_https:
             _t_pre = time.time()
-            ok, err = self._precheck_reachable(spec.url_https)
+            ok, err = self._precheck_reachable(
+                spec.url_https, budget_deadline=budget_deadline)
             res.stages["precheck"] = round((time.time() - _t_pre) * 1000.0, 1)
             if not ok:
+                if budget_deadline is not None and time.monotonic() >= budget_deadline:
+                    return self._finish_budget_failure(res)
                 # G69-21：源站不可达正是镜像的用武之地。此前这里直接失败，
                 # 导致「开了预检就永远用不上镜像」—— 两个功能互斥。
                 if self._mirror_allowed(spec.url_https):
@@ -1279,7 +1490,8 @@ class GitService:
                     return res
 
         try:
-            if repo_dir.exists() and (repo_dir / ".git").exists():
+            repository_state = self._repository_state(repo_dir)
+            if repository_state in ("worktree", "bare"):
                 # 纯本地仓库（无远端）：不做 fetch/merge，仅记录已是最新
                 if spec.is_local:
                     res.status = SyncStatus.SUCCESS
@@ -1288,45 +1500,29 @@ class GitService:
                     res.head_sha = self._head_sha(repo_dir)
                     res.remote_sha = ""
                     return res
-                return self._timed(res, "transfer", lambda: self._update(spec, res))
+                return self._timed(
+                    res, "transfer",
+                    lambda: self._update(
+                        spec, res, budget_deadline=budget_deadline))
+            if repository_state == "unknown":
+                # 探测本身失败（超时/权限/安全目录拒绝）：不能当作无效仓库去清理
+                res.status = SyncStatus.FAILED
+                res.action = SyncAction.FAILED
+                res.message = tr("无法判断本地目录的仓库状态")
+                res.detail = tr(
+                    "读取本地仓库状态失败（超时、权限或 git 安全目录限制），目录未做任何改动。"
+                    "请稍后重试；若持续失败，请在命令行对该目录执行 git config --global "
+                    "--add safe.directory <路径> 后重试。")
+                res.ended = time.time()
+                return res
             # 半成品目录（断点残留）
             if repo_dir.exists():
-                self._emit(f"[警告] 发现不完整目录 {repo_dir.name}，尝试清理后重新克隆", "warn")
-                # G69-1 修复（数据销毁，实测可达）：原为**无条件**裸 `shutil.rmtree(repo_dir)`。
-                #
-                # 危险面在于**路径来源**：`_repo_dir(spec)` 在 `spec.local_path` 非空时
-                # 直接返回它，而 `local_path` 可由**导入的元数据 JSON** 提供
-                # （`repo_db.import_metadata_json`，url 非空即视为非 local）。于是
-                # 「导入别人分享的元数据 → 点一键更新」能删除任意目录
-                # —— 审计实测：local_path 指向含资料的目录，同步后整棵消失。
-                #
-                # 但**不能改成「一律不删」**：`tests/test_core.py::test_broken_dir_recloned`
-                # 钉住了「克隆目标位上的坏目录要清掉重克隆」这一正式契约。
-                # 两者的区别正是路径来源，所以按来源分治：
-                #   - local_path 为空 → 路径是我们自己的 `root/folder_name`，维持原行为
-                #   - local_path 非空 → 是用户/外部数据，**绝不删除**；只清「含 .git 或为空」
-                #     的半成品，其余保留并如实报失败
-                if not spec.local_path:
-                    try:
-                        shutil.rmtree(repo_dir)
-                    except Exception as e:
-                        res.status = SyncStatus.FAILED
-                        res.action = SyncAction.FAILED
-                        res.message = "无法清理残留目录"
-                        res.detail = str(e)
-                        res.ended = time.time()
-                        return res
-                else:
-                    self._safe_rmtree_partial(repo_dir)
-                    if repo_dir.exists() and not (repo_dir / ".git").exists():
-                        res.status = SyncStatus.FAILED
-                        res.action = SyncAction.FAILED
-                        res.message = "目录已存在且非本工具克隆（已保留不清理）"
-                        res.detail = (f"{repo_dir} 非空且不是 git 仓库，"
-                                      "已跳过删除以免误删用户数据")
-                        res.ended = time.time()
-                        return res
-            return self._timed(res, "transfer", lambda: self._clone(spec, res))
+                blocked = self._prepare_invalid_repo(spec, repo_dir, res)
+                if blocked is not None:
+                    return blocked
+            return self._timed(
+                res, "transfer",
+                lambda: self._clone(spec, res, budget_deadline=budget_deadline))
         finally:
             # 统一兜底：任何路径都必须有结束时间，否则 duration 会为 0
             if res.ended == 0.0:
@@ -1414,7 +1610,7 @@ class GitService:
             cursor = hit + len(token)
         return "".join(out)
 
-    def _run_post_clone_hook(self, repo_dir) -> None:
+    def _run_post_clone_hook(self, repo_dir, timeout: float = 60.0) -> None:
         """G48-5：成功克隆后运行用户钩子命令（%PATH% 替换为仓库路径；失败仅日志）。
 
         G67-1 安全修复（命令注入）：
@@ -1446,11 +1642,13 @@ class GitService:
         try:
             self._emit(f"执行克隆后钩子：{cmd}")
             _sp.run(cmd, shell=True, cwd=str(self.root), capture_output=True,
-                    text=True, encoding="utf-8", errors="replace", timeout=60)
+                    text=True, encoding="utf-8", errors="replace",
+                    timeout=max(0.1, float(timeout)))
         except Exception as e:
             self._emit(f"克隆后钩子执行失败（仅记录）：{e}", "warn")
 
-    def _clone(self, spec: RepoSpec, res: SyncResult) -> SyncResult:
+    def _clone(self, spec: RepoSpec, res: SyncResult,
+               budget_deadline: float | None = None) -> SyncResult:
         repo_dir = self._repo_dir(spec)
         self._emit(f"开始克隆 {spec.display} …")
         # 记录最近输出行，供失败分类（平台限制识别）
@@ -1464,7 +1662,10 @@ class GitService:
             prev_on_line(c)
 
         source_url = spec.url_https
-        clone_url = self._resolve_clone_url(source_url)
+        clone_url = self._resolve_clone_url(
+            source_url, budget_deadline=budget_deadline)
+        if budget_deadline is not None and time.monotonic() >= budget_deadline:
+            return self._finish_budget_failure(res)
         if getattr(self, "_precheck_failed", False) and clone_url == source_url:
             res.status = SyncStatus.FAILED
             res.action = SyncAction.FAILED
@@ -1483,7 +1684,7 @@ class GitService:
                               # 卡住很常见，若沿用 retries=2×600s，最坏 30 分钟才回源。
                               retries=(0 if clone_url != source_url else self.retries),
                               backoff=self._backoff,
-                              budget=self.time_budget or None,  # A5-3/C-10 单仓预算
+                              budget_deadline=budget_deadline,
                               # G85-①：超时/网络失败重试前清掉半成品残留目录。
                               # 对 clone 而言不清理则重试必撞 already exists（残留
                               # 目录是第一次尝试留下的），tail 被污染后错误分类全错
@@ -1504,7 +1705,7 @@ class GitService:
                                   cancelled=self.cancelled, env=self._env(),
                                   timeout=self.clone_timeout, retries=self.retries,
                                   backoff=self._backoff,
-                                  budget=self.time_budget or None,
+                                  budget_deadline=budget_deadline,
                                   before_retry=lambda: self._safe_rmtree_partial(repo_dir),
                                   progress_detail=getattr(
                                       self, "send_progress_detail", None))
@@ -1551,7 +1752,7 @@ class GitService:
                     env=(self._mirror_env() if _is_mirror else self._env()),
                                       timeout=self.clone_timeout, retries=0,
                                       backoff=self._backoff,
-                                      budget=self.time_budget or None,
+                                      budget_deadline=budget_deadline,
                                       progress_detail=getattr(self, "send_progress_detail", None))
                 # G38-5 降级链终档：treeless 仍失败 → depth1 单分支「保命模式」
                 if rc != 0 and not self.cancelled():
@@ -1573,7 +1774,7 @@ class GitService:
                         env=(self._mirror_env() if clone_url != source_url else self._env()),
                         timeout=self.clone_timeout, retries=0,
                         backoff=self._backoff,
-                        budget=self.time_budget or None,
+                        budget_deadline=budget_deadline,
                         progress_detail=getattr(self, "send_progress_detail", None))
                     if rc == 0:
                         self._emit("[提示] 已用 depth1 单分支克隆，完整历史未拉取；"
@@ -1596,7 +1797,7 @@ class GitService:
                 str(self.root), self.on_line, label=spec.folder_name,
                 cancelled=self.cancelled, env=self._env(),
                 timeout=self.clone_timeout, retries=0, backoff=self._backoff,
-                budget=self.time_budget or None,
+                budget_deadline=budget_deadline,
             )
             if self.cancelled():
                 res.status = SyncStatus.CANCELLED
@@ -1630,53 +1831,88 @@ class GitService:
             res.action = SyncAction.EMPTY
             res.message = "空仓库（暂无提交）"
             return res
-        # G48-5 克隆后钩子
-        try:
-            self._run_post_clone_hook(repo_dir)
-        except Exception:
-            pass
+        # G48-5 克隆后钩子（也受仓库截止点约束：预算只剩几秒时不开始一次 60s 的钩子）
+        hook_timeout = 60.0
+        if budget_deadline is not None:
+            hook_timeout = min(60.0, budget_deadline - time.monotonic())
+        if hook_timeout > 0:
+            try:
+                self._run_post_clone_hook(repo_dir, timeout=hook_timeout)
+            except Exception:
+                pass
         res.action = SyncAction.CLONED
         res.message = "克隆完成"
         res.commits = 0
         return res
 
     # ------------------------------------------------------------ update
-    def _update(self, spec: RepoSpec, res: SyncResult) -> SyncResult:
+    def _update(self, spec: RepoSpec, res: SyncResult,
+                budget_deadline: float | None = None) -> SyncResult:
         repo_dir = self._repo_dir(spec)
         # G69-21：旧版本/旧会话可能把 origin 留在了镜像地址上。更新前先规范化回源站，
         # 否则本地扫描导入会把镜像 host 当成来源，且全局配置里的认证头可能被发给镜像。
         self._canonicalize_mirror_origin(repo_dir, spec.url_https)
         before = self._head_sha(repo_dir)
         res.head_sha = before
+        state = self._repository_state(repo_dir)
+        branch = self._local_branch(repo_dir)
+        remote_ref = self._resolve_remote_ref(repo_dir, branch)
+        remote_name = (remote_ref.split("/", 1)[0]
+                       if "/" in remote_ref else "origin")
+        # 路由看**仓库真实形态**，不看设置里的 mirror 开关：开关只决定新克隆 / 新同步
+        # 怎么取数，不能把 bare 仓库送进 merge、也不能把工作树当 bare 只做 fetch。
+        if state == "bare":
+            fetch_cmd = (["git"] + self._lfs_flag()
+                         + ["fetch", "--progress", "--prune", remote_name])
+            return self._update_bare_mirror(
+                spec, repo_dir, fetch_cmd, res,
+                budget_deadline=budget_deadline, remote_name=remote_name)
         # 空仓库（无头）已存在：先 fetch 一轮再判定 —— 远端可能在本工具克隆
         # 之后才 push 首个提交；原实现直接报「空仓库」返回，该仓库永远看不到更新
-        # （实测空克隆后 git fetch 可正常拿到 origin/main）。
+        # （实测空克隆后 git fetch 可正常拿到远端分支）。
         if not before:
             rc_f, _ = run_git_ui(
-                ["git", *_LONG_PATH_FLAG, "fetch", "--progress", "--prune", "origin"],
+                ["git", *_LONG_PATH_FLAG, "fetch", "--progress", "--prune", remote_name],
                 str(repo_dir), self.on_line, label=spec.folder_name,
                 cancelled=self.cancelled, env=self._env(),
-                timeout=self.fetch_timeout, retries=0, backoff=self._backoff)
+                timeout=self.fetch_timeout, retries=0, backoff=self._backoff,
+                budget_deadline=budget_deadline)
+            if rc_f != 0:
+                if self._stop_after_failed_git(res, budget_deadline):
+                    return res
+                res.status = SyncStatus.FAILED
+                res.action = SyncAction.FAILED
+                res.message = tr("空仓库 fetch 失败")
+                res.detail = tr("git fetch 退出码 {rc}").format(rc=rc_f)
+                return res
             if self.cancelled():
                 res.status = SyncStatus.CANCELLED
                 res.action = SyncAction.CANCELLED
                 res.message = _MSG_CANCELLED
                 return res
-            branch = self._local_branch(repo_dir)
-            remote_sha = self._remote_head(repo_dir) if (rc_f == 0 and branch) else ""
+            remote_sha = (self._remote_head(repo_dir, remote_ref)
+                          if (branch and remote_ref) else "")
             if remote_sha:
                 mrc, _ = run_git_ui(
-                    ["git", *_LONG_PATH_FLAG, "merge", "--ff-only",
-                     f"origin/{branch}"],
+                    ["git", *_LONG_PATH_FLAG, "merge", "--ff-only", remote_ref],
                     str(repo_dir), self.on_line, label=spec.folder_name,
-                    cancelled=self.cancelled, env=self._env(), timeout=120)
+                    cancelled=self.cancelled, env=self._env(), timeout=120,
+                    budget_deadline=budget_deadline)
+                if mrc != 0:
+                    if self._stop_after_failed_git(res, budget_deadline):
+                        return res
+                    res.status = SyncStatus.FAILED
+                    res.action = SyncAction.FAILED
+                    res.message = tr("空仓库首次检出失败")
+                    res.detail = tr("git merge --ff-only 退出码 {rc}").format(rc=mrc)
+                    return res
                 if self.cancelled():
                     # 取消落在 ff 合并窗口：不得落穿成「空仓库（暂无提交）」
                     res.status = SyncStatus.CANCELLED
                     res.action = SyncAction.CANCELLED
                     res.message = _MSG_CANCELLED
                     return res
-                after = self._head_sha(repo_dir) if mrc == 0 else ""
+                after = self._head_sha(repo_dir)
                 if after:
                     res.head_sha = after
                     res.remote_sha = after
@@ -1684,6 +1920,11 @@ class GitService:
                     res.action = SyncAction.UPDATED
                     res.message = "空仓库已有远端提交，已检出"
                     return res
+                res.status = SyncStatus.FAILED
+                res.action = SyncAction.FAILED
+                res.message = tr("空仓库首次检出失败")
+                res.detail = tr("远端已有提交，但合并后 HEAD 仍为空")
+                return res
             res.status = SyncStatus.SUCCESS
             res.action = SyncAction.EMPTY
             res.message = "空仓库（暂无提交）"
@@ -1691,12 +1932,12 @@ class GitService:
 
         # 1) fetch：浅克隆仓库需显式 depth 语义，全量仓库保持原样（G48-2 LFS 追加 -c）
         self._emit(f"检查 {spec.display} 远端更新 …")
-        fetch_cmd = ["git"] + self._lfs_flag() + ["fetch", "--progress", "--prune", "origin"]
-        if self._mirror:
-            return self._update_bare_mirror(spec, repo_dir, fetch_cmd, res)
+        fetch_cmd = (["git"] + self._lfs_flag()
+                     + ["fetch", "--progress", "--prune", remote_name])
         used_unshallow = False
         if self.unshallow and self._is_shallow_repo(repo_dir):
-            fetch_cmd = ["git", "fetch", "--progress", "--prune", "--unshallow", "origin"]
+            fetch_cmd = ["git", "fetch", "--progress", "--prune",
+                         "--unshallow", remote_name]
             used_unshallow = True
             self._emit(f"{spec.display} 为浅克隆仓库，正在拉取全量历史（--unshallow）…")
         elif self.fetch_depth and self._is_shallow_repo(repo_dir):
@@ -1717,33 +1958,36 @@ class GitService:
             # 仓库保持浅的，且 ff 正常。（`--deepen=N` / `--update-shallow` 实测也可行，
             # 但 plain fetch 语义最简、不会随时间无界加深。）
             fetch_cmd = ["git"] + self._lfs_flag() + [
-                "fetch", "--progress", "--prune", "origin"]
+                "fetch", "--progress", "--prune", remote_name]
             self._emit(f"{spec.display} 为浅克隆仓库：按浅边界增量 fetch（不带 --depth）")
         # G58-2/G69-21：fetch + 镜像回退（G71-7 抽成独立方法，行为零变化）
-        if not self._fetch_remote(spec, repo_dir, fetch_cmd, used_unshallow, res):
+        if not self._fetch_remote(
+                spec, repo_dir, fetch_cmd, used_unshallow, res,
+                budget_deadline=budget_deadline, remote_name=remote_name):
             return res
 
         # 2) 计算可以快进的提交数
-        branch = self._local_branch(repo_dir)
         # F6：detached HEAD（如指定 tag 检出）→ 不参与 ff/rebase，仅 fetch 保持新鲜
         if not branch:
             res.status = SyncStatus.SUCCESS
             res.action = SyncAction.FETCHED
             res.message = "已按标签/提交固定检出（detached HEAD），仅 fetch 检查"
             res.head_sha = self._head_sha(repo_dir)
-            res.remote_sha = self._remote_head(repo_dir)
+            res.remote_sha = self._remote_head(repo_dir, remote_ref)
             res.commits = 0
             return res
-        remote_ref = "origin/" + branch
         commits_new = self._count_new_commits(repo_dir, remote_ref)
 
         # 3) 冲突检测（含 rebase 中止兜底：先中止可能残留的 rebase 状态）
+        abort_timeout = 15.0
+        if budget_deadline is not None:
+            abort_timeout = max(0.1, min(15.0, budget_deadline - time.monotonic()))
         try:
             _run_quiet(["git", *_LONG_PATH_FLAG, "-C", str(repo_dir), "rebase", "--abort"],
-                           capture_output=True, timeout=15)
+                           capture_output=True, timeout=abort_timeout)
         except Exception:
             pass  # 无 rebase 进行中 → 非 0 忽略
-        conflict, reason = _detect_conflict(str(repo_dir))
+        conflict, reason = _detect_conflict(str(repo_dir), remote_ref)
         if conflict:
             self._emit(f"[冲突] {spec.display}：{reason}。保留本地改动，跳过合并。", "warn")
             res.status = SyncStatus.CONFLICT
@@ -1758,7 +2002,9 @@ class GitService:
         # 由 merge --ff-only 失败路径统一处理（rebase/回滚），此处不再重复检测。
 
         # 4) merge --ff-only（或 rebase）—— G71-7 抽成独立方法
-        early = self._merge_remote(spec, repo_dir, commits_new, res)
+        early = self._merge_remote(
+            spec, repo_dir, commits_new, res,
+            budget_deadline=budget_deadline)
         if early is not None:
             return early
 
@@ -1782,7 +2028,9 @@ class GitService:
         return res
 
     def _update_bare_mirror(self, spec: RepoSpec, repo_dir: Path,
-                            fetch_cmd: list[str], res: SyncResult) -> SyncResult:
+                            fetch_cmd: list[str], res: SyncResult,
+                            budget_deadline: float | None = None,
+                            remote_name: str = "origin") -> SyncResult:
         """G48-6 镜像仓库（bare）更新：仅 fetch refs，无工作树不 merge。
 
         G69-21：bare 仓库同样要有镜像回退（此前这个分支直接 return，
@@ -1792,8 +2040,11 @@ class GitService:
             fetch_cmd, str(repo_dir), self.on_line, label=spec.folder_name,
             cancelled=self.cancelled,
             env=self._env(), timeout=self.fetch_timeout, retries=self.retries,
-            backoff=self._backoff)
-        if mr_rc != 0 and self.mirror_fallback and not self.cancelled():
+            backoff=self._backoff, budget_deadline=budget_deadline)
+        if mr_rc != 0 and self._stop_after_failed_git(res, budget_deadline):
+            return res
+        if (mr_rc != 0 and self.mirror_fallback and not self.cancelled()
+                and remote_name == "origin"):
             original = self._get_origin_url(repo_dir)
             if original and not self._origin_same_repo(original, spec.url_https):
                 # 与普通分支一致：origin 指向别的仓库时不做猜测性改写
@@ -1801,14 +2052,18 @@ class GitService:
             else:
                 switched = False
                 for alt in self._update_failover_candidates(spec.url_https):
+                    if self.cancelled() or self._budget_exhausted(budget_deadline):
+                        break
                     prefix = self._prefix_of(alt, spec.url_https)
                     if alt != spec.url_https:
                         if not probe_health(prefix):
                             continue
-                        ok, _ms, err = probe_git_url(
-                            alt, self.mirror_probe_timeout,
-                            cancelled=self.cancelled, env=self._mirror_env())
-                        self._mark_probe_result(prefix, ok, err)
+                        if self._bounded_network_timeout(
+                                self.mirror_probe_timeout, budget_deadline) <= 0:
+                            self._emit(tr("单仓时间预算已用尽，停止备用地址探测"), "warn")
+                            break
+                        ok, _ms, err = self._probe_mirror(
+                            alt, prefix, budget_deadline, self._mirror_env())
                         if not ok:
                             self._emit(f"[警告] 备用地址不可用，跳过：{alt}（{err}）", "warn")
                             continue
@@ -1823,11 +2078,13 @@ class GitService:
                         cancelled=self.cancelled,
                         env=(self._mirror_env() if alt != spec.url_https else self._env()),
                         timeout=self.fetch_timeout, retries=0,
-                        backoff=self._backoff)
+                        backoff=self._backoff, budget_deadline=budget_deadline)
                     if mr_rc == 0:
                         if alt != spec.url_https:
                             self._remember_mirror(repo_dir, prefix)
                         switched = True
+                        break
+                    if self.cancelled() or self._budget_exhausted(budget_deadline):
                         break
                 # 只有真的切换过才把 origin 恢复为源站；否则原样保留
                 if switched:
@@ -1835,10 +2092,16 @@ class GitService:
                 elif original:
                     self._set_origin_url(repo_dir, original)
         if mr_rc == 0:
+            head = self._head_sha(repo_dir) or self._remote_head(repo_dir)
+            res.head_sha = head
+            res.remote_sha = head
+            res.commits = 0
             res.status = SyncStatus.SUCCESS
             res.action = SyncAction.FETCHED
             res.message = "镜像已同步远端 refs"
         else:
+            if self._stop_after_failed_git(res, budget_deadline):
+                return res
             res.status = SyncStatus.FAILED
             res.action = SyncAction.FAILED
             res.message = "镜像 remote fetch 失败"
@@ -1846,7 +2109,9 @@ class GitService:
 
     def _fetch_remote(self, spec: RepoSpec, repo_dir: Path,
                       fetch_cmd: list[str], used_unshallow: bool,
-                      res: SyncResult) -> bool:
+                      res: SyncResult,
+                      budget_deadline: float | None = None,
+                      remote_name: str = "origin") -> bool:
         """执行 fetch（镜像优先 + 源站回退）；返回 False 表示 res 已是终态。
 
         G58-2/G69-21 收尾要求（逐条保留）：
@@ -1858,20 +2123,26 @@ class GitService:
         - 恢复失败/无原 origin 时明确告警，绝不留下失败镜像。
         """
         rc = 1
-        mirror_url = self._mirror_fetch_url(spec.url_https, repo_dir)
+        mirror_url = (self._mirror_fetch_url(spec.url_https, repo_dir)
+                      if remote_name == "origin" else "")
         if mirror_url:
             prefix = self._prefix_of(mirror_url, spec.url_https)
             state = probe_state(prefix)
             if state is False:
                 mirror_url = ""
             elif state is None:
-                ok, _ms, err = probe_git_url(
-                    mirror_url, self.mirror_probe_timeout,
-                    cancelled=self.cancelled, env=self._mirror_env())
-                self._mark_probe_result(prefix, ok, err)
-                if not ok:
-                    self._emit(f"[警告] 镜像探测失败，回退源站：{err}", "warn")
+                if self._bounded_network_timeout(
+                        self.mirror_probe_timeout, budget_deadline) <= 0:
+                    self._emit(tr("单仓时间预算已用尽，停止镜像探测"), "warn")
+                    if self._stop_after_failed_git(res, budget_deadline):
+                        return False
                     mirror_url = ""
+                else:
+                    ok, _ms, err = self._probe_mirror(
+                        mirror_url, prefix, budget_deadline, self._mirror_env())
+                    if not ok:
+                        self._emit(f"[警告] 镜像探测失败，回退源站：{err}", "warn")
+                        mirror_url = ""
         if mirror_url:
             mirror_cmd = ["git", "-c", "http.extraHeader="] + [
                 c for c in fetch_cmd if c != "origin" and c != "git"] + [
@@ -1881,12 +2152,15 @@ class GitService:
                 cancelled=self.cancelled,
                 env=self._mirror_env(), timeout=min(self.fetch_timeout, 180.0),
                 retries=0, backoff=self._backoff,
+                budget_deadline=budget_deadline,
                 progress_detail=getattr(self, "send_progress_detail", None),
             )
             if rc == 0:
                 self._emit(f"{spec.display} 通过镜像增量同步")
                 res.mirror_used = prefix  # G81（N-5）：更新路径同样留痕
             else:
+                if self._stop_after_failed_git(res, budget_deadline):
+                    return False
                 self._emit("[警告] 镜像 fetch 失败，回退源站重试 …", "warn")
         if not mirror_url or rc != 0:
             rc, _ = run_git_ui(
@@ -1894,26 +2168,32 @@ class GitService:
                 str(repo_dir), self.on_line, label=spec.folder_name,
                 cancelled=self.cancelled, env=self._env(),
                 timeout=self.fetch_timeout, retries=self.retries, backoff=self._backoff,
+                budget_deadline=budget_deadline,
                 progress_detail=getattr(self, "send_progress_detail", None),
             )
+            if rc != 0 and self._stop_after_failed_git(res, budget_deadline):
+                return False
         # unshallow/带深度 fetch 失败（远端行为异常）时降级回普通 fetch，避免把仓库标红
         if (rc != 0 and (used_unshallow or "--depth=" in " ".join(fetch_cmd))
                 and not self.cancelled()):
             self._emit(f"{spec.display} 浅层 fetch 失败，降级为普通 fetch …", "warn")
-            fetch_cmd = ["git", "fetch", "--progress", "--prune", "origin"]
+            fetch_cmd = ["git", "fetch", "--progress", "--prune", remote_name]
             rc, _ = run_git_ui(
                 fetch_cmd,
                 str(repo_dir), self.on_line, label=spec.folder_name,
                 cancelled=self.cancelled, env=self._env(),
                 timeout=self.fetch_timeout, retries=self.retries, backoff=self._backoff,
+                budget_deadline=budget_deadline,
                 progress_detail=getattr(self, "send_progress_detail", None),
             )
+            if rc != 0 and self._stop_after_failed_git(res, budget_deadline):
+                return False
         if self.cancelled():
             res.status = SyncStatus.CANCELLED
             res.action = SyncAction.CANCELLED
             res.message = _MSG_CANCELLED
             return False
-        if rc != 0 and self.mirror_fallback:
+        if rc != 0 and self.mirror_fallback and remote_name == "origin":
             original = self._get_origin_url(repo_dir)
             if original and not self._origin_same_repo(original, spec.url_https):
                 self._emit("[警告] origin 与目标仓库不一致，跳过镜像回退", "warn")
@@ -1922,7 +2202,7 @@ class GitService:
                 succeeded = False
                 used_alt = ""
                 for alt in candidates:
-                    if self.cancelled():
+                    if self.cancelled() or self._budget_exhausted(budget_deadline):
                         break
                     if original and alt == original:
                         continue
@@ -1930,10 +2210,12 @@ class GitService:
                     if alt != spec.url_https:
                         if not probe_health(prefix):
                             continue
-                        ok, _ms, err = probe_git_url(
-                            alt, self.mirror_probe_timeout,
-                            cancelled=self.cancelled, env=self._mirror_env())
-                        self._mark_probe_result(prefix, ok, err)
+                        if self._bounded_network_timeout(
+                                self.mirror_probe_timeout, budget_deadline) <= 0:
+                            self._emit(tr("单仓时间预算已用尽，停止备用地址探测"), "warn")
+                            break
+                        ok, _ms, err = self._probe_mirror(
+                            alt, prefix, budget_deadline, self._mirror_env())
                         if not ok:
                             self._emit(f"[警告] 备用地址不可用，跳过：{alt}（{err}）", "warn")
                             continue
@@ -1950,12 +2232,15 @@ class GitService:
                         cancelled=self.cancelled,
                         env=alt_env, timeout=self.fetch_timeout,
                         retries=0, backoff=self._backoff,
+                        budget_deadline=budget_deadline,
                         progress_detail=getattr(self, "send_progress_detail", None),
                     )
                     if rc == 0:
                         succeeded = True
                         used_alt = alt
                         self._emit(f"{spec.display} 已切换并同步成功：{alt}")
+                        break
+                    if self.cancelled() or self._budget_exhausted(budget_deadline):
                         break
                 # 无论成功失败，origin 都恢复为源站（成功时记下镜像，供下次优先使用）
                 restored = self._set_origin_url(repo_dir, spec.url_https)
@@ -1974,8 +2259,11 @@ class GitService:
                                 cancelled=self.cancelled, env=self._env(),
                                 timeout=self.fetch_timeout, retries=0,
                                 backoff=self._backoff,
+                                budget_deadline=budget_deadline,
                             )
                             if urc != 0:
+                                if self._stop_after_failed_git(res, budget_deadline):
+                                    return False
                                 self._emit("[警告] 回退后拉全量历史失败，仓库仍为浅克隆", "warn")
                     else:
                         self._emit(f"{spec.display} 已回退源站并同步成功")
@@ -1987,6 +2275,9 @@ class GitService:
             res.message = _MSG_CANCELLED
             return False
         if rc != 0:
+            if self._budget_exhausted(budget_deadline):
+                self._finish_budget_failure(res)
+                return False
             res.status = SyncStatus.FAILED
             res.action = SyncAction.FAILED
             res.message = "fetch 失败"
@@ -1995,9 +2286,10 @@ class GitService:
         return True
 
     def _merge_remote(self, spec: RepoSpec, repo_dir: Path, commits_new: int,
-                      res: SyncResult) -> Optional[SyncResult]:
+                      res: SyncResult,
+                      budget_deadline: float | None = None) -> Optional[SyncResult]:
         """按 commits_new 执行 ff-merge / rebase；冲突时返回終態 res，否则 None。"""
-        remote_ref = "origin/" + self._local_branch(repo_dir)
+        remote_ref = self._resolve_remote_ref(repo_dir)
         if commits_new < 0:
             # G67-11：无法判定落后数（远端 ref 不可解析等）→ **不得宣称「已是最新」**。
             # 仍尝试一次 ff 合并（若确实落后则推进；若真是最新则无副作用），
@@ -2005,30 +2297,40 @@ class GitService:
             self._emit(
                 f"{spec.display} 无法判定远端新提交数（{remote_ref} 不可解析），"
                 "已尝试同步，请复核远端分支是否被重命名/删除", "warn")
-            run_git_ui(["git", *_LONG_PATH_FLAG, "merge", "--ff-only", "@{upstream}"],
-                       str(repo_dir), self.on_line, label=spec.folder_name,
-                       cancelled=self.cancelled, env=self._env(), timeout=120,
-                       progress_detail=getattr(self, "send_progress_detail", None))
+            rc, _ = run_git_ui(
+                ["git", *_LONG_PATH_FLAG, "merge", "--ff-only", remote_ref],
+                str(repo_dir), self.on_line, label=spec.folder_name,
+                cancelled=self.cancelled, env=self._env(), timeout=120,
+                budget_deadline=budget_deadline,
+                progress_detail=getattr(self, "send_progress_detail", None))
+            if rc != 0:
+                if self._stop_after_failed_git(res, budget_deadline):
+                    return res
+                res.status = SyncStatus.FAILED
+                res.action = SyncAction.FAILED
+                res.message = tr("合并失败（远端提交数无法判定）")
+                res.detail = tr("git merge --ff-only 退出码 {rc}").format(rc=rc)
+                res.remote_sha = self._remote_head(repo_dir, remote_ref)
+                return res
         elif commits_new > 0:
             self._emit(f"{spec.display} 有 {commits_new} 个新提交，执行快进合并 …")
             rc, _ = run_git_ui(
-                ["git", *_LONG_PATH_FLAG, "merge", "--ff-only", "@{upstream}"],
+                ["git", *_LONG_PATH_FLAG, "merge", "--ff-only", remote_ref],
                 str(repo_dir), self.on_line, label=spec.folder_name,
                 cancelled=self.cancelled, env=self._env(), timeout=120,
+                budget_deadline=budget_deadline,
                 progress_detail=getattr(self, "send_progress_detail", None),
             )
             if rc != 0:
-                if self.cancelled():
-                    res.status = SyncStatus.CANCELLED
-                    res.action = SyncAction.CANCELLED
-                    res.message = _MSG_CANCELLED
+                if self._stop_after_failed_git(res, budget_deadline):
                     return res
                 # 无法快进（分叉），尝试 rebase
                 self._emit("快进合并失败，尝试 rebase …", "warn")
                 rc, _ = run_git_ui(
-                    ["git", *_LONG_PATH_FLAG, "rebase", "@{upstream}"],
+                    ["git", *_LONG_PATH_FLAG, "rebase", remote_ref],
                     str(repo_dir), self.on_line, label=spec.folder_name,
                     cancelled=self.cancelled, env=self._env(), timeout=120,
+                    budget_deadline=budget_deadline,
                     progress_detail=getattr(self, "send_progress_detail", None),
                 )
                 if rc != 0:
@@ -2041,41 +2343,89 @@ class GitService:
                         pass
                     # 取消不是冲突：用户主动停止时如实报「已取消」，
                     # 否则失败面板/重试链会把它当成分叉冲突处理
-                    if self.cancelled():
-                        res.status = SyncStatus.CANCELLED
-                        res.action = SyncAction.CANCELLED
-                        res.message = _MSG_CANCELLED
+                    if self._stop_after_failed_git(res, budget_deadline):
                         return res
                     res.status = SyncStatus.CONFLICT
                     res.action = SyncAction.CONFLICT
                     res.message = "合并/rebase 冲突，已中止"
                     res.detail = "本地与远端分叉且存在冲突，已回滚，保留本地改动"
                     res.commits = commits_new
-                    res.remote_sha = self._remote_head(repo_dir)
+                    res.remote_sha = self._remote_head(repo_dir, remote_ref)
                     return res
         else:
             self._emit(f"{spec.display} 已是最新。")
         return None
 
     # ------------------------------------------------------------ helpers
+    _SHA_RE = re.compile(r"^[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?$")
+
     def _head_sha(self, repo_dir: Path) -> str:
         try:
-            r = _run_quiet(["git", "-C", str(repo_dir), "rev-parse", "HEAD"],
+            r = _run_quiet(["git", "-C", str(repo_dir), "rev-parse", "--verify", "HEAD"],
                                capture_output=True, text=True,
                                encoding="utf-8", errors="replace", timeout=20)
-            return r.stdout.strip() if r.returncode == 0 else ""
+            out = r.stdout.strip() if r.returncode == 0 else ""
+            # 空 bare 仓库的 rev-parse HEAD 会回显字面量 "HEAD"（rc=0）——不是提交
+            return out if self._SHA_RE.match(out) else ""
         except Exception:
             return ""
 
-    def _remote_head(self, repo_dir: Path) -> str:
-        branch = self._local_branch(repo_dir)
+    def _configured_remote_ref(self, repo_dir: Path, branch: str) -> str:
+        """读 branch.<name>.remote / .merge（unborn 分支没有 refs 可查 upstream）。"""
+        rc, out, _err = self._git_out(
+            ["-C", str(repo_dir), "config", "--get-regexp",
+             rf"^branch\.{re.escape(branch)}\.(remote|merge)$"])
+        if rc != 0:
+            return ""
+        remote = merge = ""
+        for line in out.splitlines():
+            parts = line.split(None, 1)
+            if len(parts) != 2:
+                continue
+            key, val = parts[0], parts[1].strip()
+            if key.endswith(".remote"):
+                remote = val
+            elif key.endswith(".merge"):
+                merge = val
+        if not remote or not merge:
+            return ""
+        merge_short = (merge[len("refs/heads/"):]
+                       if merge.startswith("refs/heads/") else merge)
+        # remote 为 "." 表示 upstream 是本地分支（git branch --set-upstream-to <本地分支>）：
+        # 直接返回分支短名，拼成 "./main" 不是合法 ref。
+        return merge_short if remote == "." else f"{remote}/{merge_short}"
+
+    def _resolve_remote_ref(self, repo_dir: Path, branch: str = "") -> str:
+        """解析当前分支配置的 upstream；未配置时回退 origin/<branch>。
+
+        用 `%(upstream:short)` 而不是手剥 `refs/remotes/` 前缀：upstream 也可能
+        指向本地分支（`refs/heads/x`），短名才是 `rev-parse` / `merge` 认得的 ref。
+        """
+        branch = branch or self._local_branch(repo_dir)
+        if not branch:
+            return "origin/HEAD"
+        fallback = f"origin/{branch}"
+        rc, out, _err = self._git_out(
+            ["-C", str(repo_dir), "for-each-ref",
+             "--format=%(upstream:short)", f"refs/heads/{branch}"])
+        upstream = out.strip() if rc == 0 else ""
+        if upstream:
+            return upstream
+        return self._configured_remote_ref(repo_dir, branch) or fallback
+
+    def _remote_head(self, repo_dir: Path,
+                     remote_ref: str | None = None) -> str:
+        remote_ref = remote_ref or self._resolve_remote_ref(repo_dir)
+        if not remote_ref:
+            return ""
         try:
             r = _run_quiet(
-                ["git", "-C", str(repo_dir), "rev-parse", f"origin/{branch}"],
+                ["git", "-C", str(repo_dir), "rev-parse", "--verify", remote_ref],
                 capture_output=True, text=True,
                 encoding="utf-8", errors="replace", timeout=20,
             )
-            return r.stdout.strip() if r.returncode == 0 else ""
+            out = r.stdout.strip() if r.returncode == 0 else ""
+            return out if self._SHA_RE.match(out) else ""
         except Exception:
             return ""
 

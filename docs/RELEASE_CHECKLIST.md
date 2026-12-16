@@ -46,7 +46,7 @@
 - [ ] 产物 sha256 记录（本地）
 - [ ] `python scripts/health_check.py --json dist/health_check.json` → 7 项全 `[OK]`
       （产物存在 / exe+zip sha256 / 版本一致〔读 CArchive〕/ 离屏启动到建库〔看 `smoke_ms`；60s 只是等待上限〕）
-- [ ] **G80-B3 起**：打 `v*` tag 后 CI 会自动跑 `packaging` job（windows-latest）做同样的事；
+- [ ] **G80-B3 起**：推送 `v*` tag（或手动 `workflow_dispatch`）后 CI 会跑 `packaging` job（windows-latest）做同样的事；
       本地这一步仍要跑一遍 —— CI 绿只证明"那台 runner 上能起来"，而你手上这个 exe 是刚构建的。
       两者不一致时以**本地**为准（杀软/代理/路径差异是本项目历史上最常见的假绿来源）。
 
@@ -85,6 +85,8 @@
 
 ## 3. 发布
 
+- [ ] 提交并推送 `main` 后打 tag 并推送：`git tag vX.Y.Z && git push origin vX.Y.Z`
+      （tag 必须指向已推送的发布 commit；CI 的 `packaging` job 由这次 tag push 触发）
 - [ ] `python scripts/publish_release.py --dry-run` → 校验通过（产物存在、远端状态、sha256 一致）
 - [ ] 本地产物 sha256 与 Release body 中公布的 sha256 一致
 - [ ] `python scripts/publish_release.py --tag vX.Y.Z`（或默认 tag）→ 上传 + 服务端下载校验 OK

@@ -22,6 +22,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from gcm.app.errors import (  # noqa: E402
     CAT_AUTH,
+    CAT_BUDGET,
     CAT_LOCAL,
     CAT_NETWORK,
     CAT_NOT_FOUND,
@@ -76,6 +77,16 @@ class TestErrorModel(unittest.TestCase):
     def test_retry_override(self):
         self.assertFalse(classify_error("Connection timed out", retry=False).retryable)
         self.assertTrue(classify_error("Authentication failed", retry=True).retryable)
+
+    def test_time_budget_is_a_dedicated_non_retryable_category(self):
+        """单仓时间预算耗尽不再落「other/未知」：独立类别 + 指向设置页动作。"""
+        info = classify_error("单仓时间预算已用尽", "本次仓库操作已达到设置中的单仓时间预算。")
+        self.assertEqual(info.category, CAT_BUDGET)
+        self.assertFalse(info.retryable, "预算耗尽自动重投只会撞同一份预算")
+        self.assertEqual(info.action_kind, "open_settings")
+        self.assertTrue(info.title and info.cause and info.action)
+        self.assertEqual(classify_error("Repository time budget exhausted").category,
+                         CAT_BUDGET)
 
     def test_numeric_substrings_are_not_status_codes(self):
         """审查 S6：端口号/提交号里的 403/404 不能被当成 HTTP 状态码。"""

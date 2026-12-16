@@ -187,6 +187,64 @@ def main() -> int:
                   f"folded={folded} menu_ok={menu_ok}")
             win.resize(1280, 800)
             QTest.qWait(400)
+
+            # 11) Rev26：下载文件校验（后台线程）—— 点击后按钮禁用、完成后恢复、结论弹窗
+            import hashlib as _hashlib
+            import threading as _th
+            dl_file = tmp / "installer.exe"
+            dl_file.write_bytes(b"installer-bytes")
+            win._last_release_sha = _hashlib.sha256(b"installer-bytes").hexdigest()
+            gate = _th.Event()
+            from gcm.util.hashfile import verify_by_sha256 as _real_verify
+
+            def _slow_verify(p, exp):
+                gate.wait(5)
+                return _real_verify(p, exp)
+
+            infos_before = saved_boxes.count("info")
+            with mock.patch.object(QFileDialog, "getOpenFileName",
+                                   return_value=(str(dl_file), "")), \
+                    mock.patch("gcm.util.hashfile.verify_by_sha256", side_effect=_slow_verify):
+                win.btn_verify_file.click()
+                QTest.qWait(150)   # gate 未放开：按钮必须持续保持禁用
+                check("verify_click_disables_button",
+                      not win.btn_verify_file.isEnabled())
+                gate.set()
+                check("verify_click_restores_button",
+                      wait_until(win.btn_verify_file.isEnabled, 5))
+            QTest.qWait(100)
+            check("verify_click_match_modal",
+                  saved_boxes.count("info") == infos_before + 1,
+                  f"infos={saved_boxes.count('info')}")
+
+            # 12) Rev26：校验失败路径（sha 不一致）→ 警告弹窗且按钮恢复
+            win._last_release_sha = "0" * 64
+            warns_before = saved_boxes.count("warn")
+            with mock.patch.object(QFileDialog, "getOpenFileName",
+                                   return_value=(str(dl_file), "")):
+                win.btn_verify_file.click()
+                check("verify_mismatch_button_restores",
+                      wait_until(win.btn_verify_file.isEnabled, 5))
+            QTest.qWait(100)
+            check("verify_mismatch_warns",
+                  saved_boxes.count("warn") == warns_before + 1,
+                  f"warns={saved_boxes.count('warn')}")
+
+            # 13) Rev26：关窗流程开始后迟到的校验结果不得弹模态（只落日志）
+            infos_before = saved_boxes.count("info")
+            warns_before = saved_boxes.count("warn")
+            logs_before = len(win.log.snapshot())
+            win._close_requested = True
+            win._on_file_verify_checked("a" * 64, "match", "a" * 64)
+            win._close_requested = False
+            check("verify_late_result_no_modal_after_close",
+                  saved_boxes.count("info") == infos_before
+                  and saved_boxes.count("warn") == warns_before)
+            logs_after = win.log.snapshot()
+            check("verify_late_result_logged",
+                  len(logs_after) == logs_before + 1
+                  and "校验通过。SHA256" in logs_after[-1].text,
+                  f"logs {logs_before}->{len(logs_after)}")
     finally:
         try:
             win.close()
@@ -196,7 +254,7 @@ def main() -> int:
             pass
 
     ok_all = all(c["ok"] for c in CHECKS)
-    doc = {"task": "ui-click-rev25", "status": "pass" if ok_all else "fail",
+    doc = {"task": "ui-click-rev26", "status": "pass" if ok_all else "fail",
            "checks": CHECKS}
     text = json.dumps(doc, ensure_ascii=False, indent=2)
     print(text)

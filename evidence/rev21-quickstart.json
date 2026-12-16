@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T17:18:37",
+  "generated_at": "2026-12-16T16:50:28",
   "root": "<repo>",
   "ok": true,
   "segments": [
@@ -24,11 +24,11 @@
     },
     {
       "name": "http_sse",
-      "command": "<repo>\\.venv\\Scripts\\python.exe -m gcm --cli --serve 127.0.0.1:64557",
+      "command": "<repo>\\.venv\\Scripts\\python.exe -m gcm --cli --serve 127.0.0.1:22103",
       "exit_code": 1,
       "ok": true,
       "expected": "/version 返回 JSON；/api/events 返回 SSE 帧",
-      "version_tail": "{\"version\": \"9.27.0\", \"readonly\": true}",
+      "version_tail": "{\"version\": \"9.27.1\", \"readonly\": true}",
       "sse_head": "retry: 3000\n\n: connected"
     }
   ]

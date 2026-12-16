@@ -587,7 +587,7 @@ class TestUpdateFailover(unittest.TestCase):
         spec = _spec()
         with mock.patch.object(svc, "_precheck_reachable", return_value=(False, "down")), \
                 mock.patch.object(svc, "_clone",
-                                  side_effect=lambda s, r: r) as clone:
+                                  side_effect=lambda s, r, **kw: r) as clone:
             svc.sync(spec)
         clone.assert_called_once()
 

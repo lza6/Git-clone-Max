@@ -1,0 +1,14 @@
+{
+  "track": "bench-verify-async",
+  "date": "2026-12-16",
+  "size_mb": 64,
+  "hash_direct_ms": 53.9,
+  "verify_click_total_ms": 77.7,
+  "gui_ticks": 6,
+  "gui_max_stall_ms": 14.3,
+  "gui_p95_stall_ms": 11.1,
+  "button_disabled_during_hash": true,
+  "button_restored": true,
+  "success_modal_shown": true,
+  "verdict": "PASS"
+}

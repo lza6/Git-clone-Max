@@ -5,6 +5,8 @@ name: CI
 on:
   push:
     branches: [main]
+    tags:
+      - 'v*'
   pull_request:
     branches: [main]
   # G80-B3：允许手动触发（主要用于单独跑下面的 packaging 门禁）
@@ -23,6 +25,7 @@ concurrency:
 # GitHub hosted runner 均自带 git，无需额外安装。
 jobs:
   test:
+    if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -181,6 +184,7 @@ jobs:
 
   # G45-7：真实 git E2E 冒烟（本地裸仓 clone/update/conflict 保护），独立红绿灯
   e2e-smoke:
+    if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -197,6 +201,7 @@ jobs:
   # G55-1 提速扩展：快速单元测试 job（纯逻辑/G52-G58 轻量测试，不跑重 git E2E）。
   # 独立红绿灯，不阻塞主矩阵；主矩阵仍跑全量 coverage 门禁。
   fast-smoke:
+    if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -232,6 +237,7 @@ jobs:
   # 门禁该判定代码对不对，不是 CI 机器多快。移到这里独立红绿灯：
   # 断言一条没削弱，只是不再拿它当正确性门禁。
   perf-baseline:
+    if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -260,6 +266,7 @@ jobs:
   # G59-5：慢测独立 job（真实 git E2E：engine/v7/core/extra/v3_p0/submodule 等），
   # 主矩阵只跑非慢集；慢 job 独立红绿灯，避免全量阻塞快速反馈。
   slow:
+    if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -338,8 +345,8 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python scripts/health_check.py --json dist/health_check.json
 
-      - name: Winget manifest matches built artifact (sha256)
-        run: python scripts/gen_winget_manifest.py --out packaging/winget --check
+      - name: Winget manifest version matches source (sha256 checked on the release host)
+        run: python scripts/gen_winget_manifest.py --out packaging/winget --check-version
 
       - name: Upload packaging report + zip
         if: always()

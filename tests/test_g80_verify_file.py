@@ -13,6 +13,8 @@ from __future__ import annotations
 import hashlib
 import os
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -20,6 +22,7 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtWidgets import QApplication  # noqa: E402
+from PyQt6.QtTest import QTest  # noqa: E402
 
 _APP = QApplication.instance() or QApplication([])  # noqa: E402
 
@@ -119,6 +122,20 @@ class TestVerifyFlowBehaviour(unittest.TestCase):
 
         class _Win:
             _last_release_sha = expected
+            _verify_file_running = False
+            btn_verify_file = mock.Mock()
+
+            def statusBar(self):
+                return mock.Mock()
+
+            def _can_show_modal(self):
+                return True
+
+            def __init__(self):
+                self.file_verify_checked = mock.Mock()
+                self.file_verify_checked.emit = (
+                    lambda actual, outcome, exp: update_flow.on_file_verified(
+                        self, actual, outcome, exp))
 
         shown = []
         fake_mb = mock.Mock()
@@ -129,6 +146,9 @@ class TestVerifyFlowBehaviour(unittest.TestCase):
                 mock.patch("PyQt6.QtWidgets.QFileDialog.getOpenFileName",
                            return_value=(path, "")):
             update_flow.verify_downloaded_file(_Win())
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline and not shown:
+                time.sleep(0.01)
         return shown
 
     def test_match_path(self):
@@ -155,6 +175,123 @@ class TestVerifyFlowBehaviour(unittest.TestCase):
         self.assertTrue(shown)
         self.assertEqual(shown[0][0], "info")
         self.assertIn("检查更新", shown[0][1], "没基准值时要告诉用户先点检查更新")
+
+
+class TestVerifyFlowNonBlocking(unittest.TestCase):
+    def setUp(self):
+        from gcm.db.settings import SettingsStore
+        from gcm.ui.main_window import MainWindow
+
+        self.tmp = Path(tempfile.mkdtemp())
+        store = SettingsStore(self.tmp / "settings.json")
+        settings = store.load()
+        settings.first_run_done = True
+        settings.checklist_prompted = True
+        store.save(settings)
+        self.win = MainWindow(data_dir=self.tmp)
+        self.win.show()
+        QTest.qWait(10)
+
+    def tearDown(self):
+        self.win.close()
+        self.win.deleteLater()
+
+    def test_hash_runs_off_gui_thread_and_button_recovers(self):
+        from gcm.util.hashfile import OUTCOME_MATCH
+
+        path = self.tmp / "installer.exe"
+        path.write_bytes(b"installer")
+        expected = hashlib.sha256(b"installer").hexdigest()
+        self.win._last_release_sha = expected
+        gate = threading.Event()
+        timer = threading.Timer(0.4, gate.set)
+        timer.start()
+
+        def slow_verify(_path, _expected):
+            gate.wait(2)
+            return True, expected, OUTCOME_MATCH
+
+        fake_mb = mock.Mock()
+        with mock.patch("PyQt6.QtWidgets.QFileDialog.getOpenFileName",
+                        return_value=(str(path), "")), \
+                mock.patch("gcm.util.hashfile.verify_by_sha256",
+                           side_effect=slow_verify), \
+                mock.patch("gcm.ui.update_flow._msgbox", return_value=fake_mb):
+            started = time.monotonic()
+            self.win.verify_downloaded_file()
+            elapsed = time.monotonic() - started
+            self.assertLess(elapsed, 0.3, "文件哈希仍在 GUI 线程同步执行")
+            self.assertTrue(getattr(self.win, "_verify_file_running", False))
+            self.assertFalse(self.win.btn_verify_file.isEnabled(),
+                             "哈希期间校验按钮必须立即禁用")
+
+            gate.set()
+            timer.join(timeout=1)
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                QTest.qWait(25)
+                if self.win.btn_verify_file.isEnabled():
+                    break
+            self.assertFalse(self.win._verify_file_running)
+            self.assertTrue(self.win.btn_verify_file.isEnabled(),
+                            "哈希完成后校验按钮必须恢复")
+            fake_mb.information.assert_called_once()
+
+    def test_unreadable_file_shows_warning_and_restores_button(self):
+        path = self.tmp / "missing.exe"
+        self.win._last_release_sha = "a" * 64
+        fake_mb = mock.Mock()
+        with mock.patch("PyQt6.QtWidgets.QFileDialog.getOpenFileName",
+                        return_value=(str(path), "")), \
+                mock.patch("gcm.ui.update_flow._msgbox", return_value=fake_mb):
+            self.win.verify_downloaded_file()
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                QTest.qWait(25)
+                if self.win.btn_verify_file.isEnabled():
+                    break
+        self.assertFalse(self.win._verify_file_running)
+        self.assertTrue(self.win.btn_verify_file.isEnabled())
+        fake_mb.warning.assert_called_once()
+        self.assertIn("无法读取", fake_mb.warning.call_args[0][1])
+
+    def test_close_requested_suppresses_modal_and_logs(self):
+        """关窗流程开始后（_close_requested）迟到的校验结果不得弹模态。"""
+        from gcm.ui import update_flow
+
+        self.win._close_requested = True
+        fake_mb = mock.Mock()
+        with mock.patch("gcm.ui.update_flow._msgbox", return_value=fake_mb), \
+                mock.patch.object(self.win, "_emit_log") as emit_log:
+            update_flow.on_file_verified(self.win, "a" * 64, "match", "a" * 64)
+        fake_mb.information.assert_not_called()
+        emit_log.assert_called_once()
+        self.assertTrue(self.win.btn_verify_file.isEnabled())
+
+    def test_emit_log_after_close_does_not_rearm_timer(self):
+        """关窗后写日志不得重新武装渲染定时器（G69-18 崩溃类）。"""
+        from gcm.ui.theme import LogLevel
+
+        self.win._close_requested = True
+        self.win._log_buffer.stop()
+        self.win._emit_log("2026-01-01 00:00:00", LogLevel.INFO, "late line")
+        self.assertFalse(self.win._log_buffer.timer.isActive())
+
+    def test_thread_start_failure_restores_button_and_clears_status(self):
+        path = self.tmp / "installer.exe"
+        path.write_bytes(b"x")
+        self.win._last_release_sha = "a" * 64
+        fake_mb = mock.Mock()
+        with mock.patch("PyQt6.QtWidgets.QFileDialog.getOpenFileName",
+                        return_value=(str(path), "")), \
+                mock.patch("gcm.ui.update_flow.threading.Thread",
+                           side_effect=RuntimeError("boom")), \
+                mock.patch("gcm.ui.update_flow._msgbox", return_value=fake_mb):
+            self.win.verify_downloaded_file()
+        self.assertFalse(self.win._verify_file_running)
+        self.assertTrue(self.win.btn_verify_file.isEnabled())
+        self.assertEqual(self.win.statusBar().currentMessage(), "")
+        fake_mb.warning.assert_called_once()
 
 
 if __name__ == "__main__":

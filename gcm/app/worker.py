@@ -145,6 +145,7 @@ class CloneWorker(QRunnable):
                     mirror_use_presets=getattr(svc, "mirror_use_presets", False),
                     mirror_fallback=getattr(svc, "mirror_fallback", True),
                     mirror_probe_timeout=getattr(svc, "mirror_probe_timeout", 8.0),
+                    time_budget=getattr(svc, "time_budget", 0.0) or 0.0,
                 )
                 svc.send_progress_detail = self._emit_progress_detail
             res = svc.sync(spec)

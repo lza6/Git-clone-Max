@@ -63,6 +63,25 @@ class TestBuildManifests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             self.assertEqual(self.mod.main(["--out", td, "--exe", str(Path(td) / "nope.exe")]), 2)
 
+    def test_check_version_ignores_sha_but_catches_version_drift(self):
+        """CI 新构建的 exe sha 与发布产物必然不同：--check-version 只校版本/URL。"""
+        with tempfile.TemporaryDirectory() as td:
+            exe = Path(td) / "Git-clone-Max.exe"
+            exe.write_bytes(b"built by CI")
+            out = Path(td) / "winget"
+            self.assertEqual(self.mod.main(["--out", str(out), "--exe", str(exe)]), 0)
+            exe.write_bytes(b"built again differently")
+            self.assertEqual(self.mod.main(["--out", str(out), "--exe", str(exe), "--check"]), 1)
+            self.assertEqual(
+                self.mod.main(["--out", str(out), "--exe", str(exe), "--check-version"]), 0)
+            target = out / "lza6.Git-clone-Max.installer.yaml"
+            target.write_text(
+                target.read_text(encoding="utf-8").replace(
+                    "PackageVersion: ", "PackageVersion: 0.0."),
+                encoding="utf-8")
+            self.assertEqual(
+                self.mod.main(["--out", str(out), "--exe", str(exe), "--check-version"]), 1)
+
 
 class TestCommittedManifestsMatchCurrentArtifact(unittest.TestCase):
     def test_committed_manifest_matches_dist_exe(self):

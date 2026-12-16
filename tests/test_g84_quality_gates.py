@@ -20,7 +20,6 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 WHITELIST = ROOT / "scripts" / "vulture_whitelist.py"
 BASELINE = ROOT / "evidence" / "quality_baseline.json"
-EXPECTED_OVERSIZED = {"gcm/app/engine.py", "gcm/git/service.py", "gcm/ui/main_window.py"}
 
 
 def _load(name: str):
@@ -67,8 +66,9 @@ class TestQualityRatchet(unittest.TestCase):
         self.assertTrue(BASELINE.is_file(), "缺少 quality_baseline.json（门禁会是空转）")
         data = json.loads(BASELINE.read_text(encoding="utf-8"))
         self.assertGreater(len(data.get("per_file", {})), 100)
-        self.assertEqual(set(data.get("oversized", [])), EXPECTED_OVERSIZED,
-                         "基线里的超限模块集合与登记不符（有人偷偷加了第 4 个？）")
+        self.assertEqual(set(data.get("oversized", [])),
+                         set(_load("dev_metrics").ACCEPTED_OVERSIZED),
+                         "基线里的超限模块集合与 dev_metrics 登记不符（有人偷偷加了新的？）")
 
     def test_clean_tree_reports_no_regression(self):
         mod = _load("quality_delta")

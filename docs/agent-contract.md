@@ -1,6 +1,6 @@
 # Git-clone-Max Agent 契约（G56-5）
 
-> 适用版本：v9.27.1。本文档是所有 agent 接入点
+> 适用版本：v9.27.2。本文档是所有 agent 接入点
 > （CLI `--json` / MCP server / 本地 HTTP API / `skills/gcm-*`）的统一契约。
 > 任何实现与本文档冲突时，以实际输出为准（测试 `tests/test_g56_contract.py` 抽样断言）。
 
@@ -27,7 +27,7 @@ Git-clone-Max 提供三类 agent 可调用入口，全部**默认只读**：
 
 ```json
 {
-  "version": "9.27.1",
+  "version": "9.27.2",
   "ok": true,
   "counts": {"success": 2, "failed": 0, "other": 0, "total": 2},
   "results": [
@@ -66,7 +66,7 @@ Git-clone-Max 提供三类 agent 可调用入口，全部**默认只读**：
 
 ```json
 {
-  "version": "9.27.1",
+  "version": "9.27.2",
   "ok": true,
   "mode": "dry_run",
   "preview_id": "0f1e2d3c…（32 位 hex，Rev17 T7）",
@@ -98,7 +98,7 @@ Git-clone-Max 提供三类 agent 可调用入口，全部**默认只读**：
 
 ```json
 {
-  "version": "9.27.1",
+  "version": "9.27.2",
   "ok": true,
   "mode": "prune:prune",
   "pruned": 1,
@@ -282,7 +282,7 @@ python -m gcm --cli --export-catalog <目录> [--json]
 
 ```
 → {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{}}}
-← {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"gcm","version":"9.27.1"}}}
+← {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"gcm","version":"9.27.2"}}}
 → {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
 ← {"jsonrpc":"2.0","id":2,"result":{"tools":[{...list_repos（含 outputSchema）...}, ...]}}
 → {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_repos","arguments":{}}}
@@ -372,8 +372,8 @@ data: {"type":"task_result","seq":42,"ts":1760000000.0,"batch_id":"20261019-..."
 | `system` | `message` | 预留的系统消息 |
 
 错误 schema 扩展：`task_error` 的 `category` 取值
-`network|auth|platform|local|not_found|cancelled|other`；`retryable=true`
-仅对网络/限流/5xx 置真（401/403/404、磁盘满、平台限制均为 false）。
+`network|auth|platform|local|not_found|cancelled|budget|other`；`retryable=true`
+仅对网络/限流/5xx 置真（401/403/404、磁盘满、平台限制、单仓时间预算用尽均为 false）。
 
 `GET /api/events/snapshot?limit=100&types=task_error` 返回（默认**不含**
 `task_progress`；需要进度时显式传 `types=task_progress`）：

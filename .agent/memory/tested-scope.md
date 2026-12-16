@@ -499,3 +499,22 @@ EPIPE 还是 ECONNRESET 是 OS 内核时序决定的，同一平台都会变。�
   （10.4MB / 12.9MB），产品正确 rc=1 并保留 `.part`；E2E 对 GitHub 域设 `NO_PROXY`
   直连完成 15.6MB，并把“只认非 `.part` 文件”写进验收脚本。
 
+## 2026-12-16 · Rev26 / v9.27.2（预算贯穿 / Git 状态恢复 / 校验异步 / tag 触达打包）
+- 快集终轮（复审修复后）：**Ran 2536 · 0F · 0E · skip6 · 81%**（`evidence/rev26-fast-r2.log`）；
+  复审修复后定向回归 168 例 OK（`evidence/rev26-targeted-r2.log`）；ruff 0 / mypy 162 Success / DRIFT 0 / I18N OK。
+- 四轨：UI 真点击 25 项（`evidence/ui-click-rev26.json`）；截图 40 张 + 基线重定后 verify 0；
+  真实调用（CLI 矩阵 8/8 + quickstart 3 OK + MCP 三跳 PASS）；dist exe E2E 11/11（真克隆/二次 fetched/
+  真下载 gh 2.107.0 MSI 15,630,336B 头 d0cf11e0a1b11ae1/GUI 冒烟）；独立复审四域 + 第 2 轮（D1 第 3 轮）
+  全部 PASS（`evidence/code-review-rev26-*.md`）；深度审查 `evidence/rev26-deep-audit.md`。
+- 压测：`bench_result_flush` p50 6.526ms / p95 8.975ms / over_100ms 0；64MB 校验异步压测 GUI 最大停顿 14.3ms
+  （`evidence/rev26-bench-verify-async.json`）。
+- 复审修复要点：`_repository_state` 只在「无用户文件可清」时判 invalid（`.git`+用户文件探测失败 → unknown，
+  不删目录）；`_git_out` 带 longpaths；本地 upstream 用 `%(upstream:short)` / `remote=="."` 返回短名；
+  预算耗尽 4 用例补 `seen` 断言；ui_click 迟到日志按 `logs_before+1` 隔离；`test_publish` 补 `workflow_dispatch`
+  与 `needs:` 断言；CLAUDE.md 常量名纠为 `ACCEPTED_OVERSIZED`。
+- 坑：①旧截图基线（0d21097）与自身代码不一致（同 commit 临时工作树复跑同样差 31.8%，旧 1440×900 缺快捷填充行）
+  → 重定 40 张；②`health_check`/E2E 会留下托盘 exe 进程，重新 PyInstaller 前必须先 `taskkill`；
+  ③复核「不可达」类驳回要给出构造路径的钳制证据（`GitService.__init__` 等），否则复审不会放行。
+- 产物（复审修复后重建）：exe 43,993,253B sha `efbf94ed…`、zip 84,303,856B sha `4fbcb644…`；
+  health `started_ok=true` smoke 1803ms（`evidence/v9272-health-local.json`）。
+

@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
 
 from ..app.errors import (
     CAT_AUTH,
+    CAT_BUDGET,
     CAT_CANCELLED,
     CAT_LOCAL,
     CAT_NETWORK,
@@ -41,7 +42,7 @@ from ..i18n import tr
 # 保持既有调用方（main_window / 测试）无需改动。
 __all__ = [
     "CAT_NETWORK", "CAT_AUTH", "CAT_PLATFORM", "CAT_LOCAL", "CAT_OTHER",
-    "CAT_NOT_FOUND", "CAT_CANCELLED", "categorize_failure",
+    "CAT_NOT_FOUND", "CAT_CANCELLED", "CAT_BUDGET", "categorize_failure",
     "failure_category_label", "failure_category_suggestion", "failure_info",
     "aggregate_failures", "FailurePanel", "FailureDialog",
 ]
@@ -53,6 +54,7 @@ _CATEGORY_SUGGESTIONS = {
     CAT_LOCAL: tr("检查磁盘空间 / 目录占用 / 文件权限后重试"),
     CAT_NOT_FOUND: tr("核对仓库地址；仓库可能已删除/改名/转为私有，重试无效"),
     CAT_CANCELLED: tr("任务被取消；需要时重新开始即可"),
+    CAT_BUDGET: tr("在设置页提高「单仓时间预算」，或网络稳定后手动重试"),
     CAT_OTHER: tr("查看日志详情后手动处理"),
 }
 

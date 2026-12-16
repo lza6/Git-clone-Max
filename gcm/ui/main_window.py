@@ -111,6 +111,8 @@ class MainWindow(QMainWindow):
     diag_finished = pyqtSignal(str, str, str)
     # 手动检查更新结束（has_new, ver, url, err）—— 网络请求在工作线程，弹窗回 GUI 线程
     update_checked = pyqtSignal(bool, str, str, str)
+    # 下载文件校验结束（actual_sha256, outcome, expected_sha256）—— 哈希在工作线程
+    file_verify_checked = pyqtSignal(str, str, str)
     # G67-9：工作线程日志桥（time, LogLevel, text）—— 线程内只 emit，槽回 GUI 线程
     _log_line = pyqtSignal(str, object, str)
     # G69-18：阈值告警命中（list[dict]）—— AlertScanner 在后台线程扫描，
@@ -175,6 +177,7 @@ class MainWindow(QMainWindow):
         self.flags: dict = {}               # index -> CancelFlag（引擎接管后仅兼容辅助）
         self.row_specs: dict = {}           # index -> RepoSpec
         self.busy = False
+        self._verify_file_running = False
         self._close_requested = False
         # G70：管理页仓库列表延迟到该页首次激活再加载（500 仓启动省 ~0.7s）
         self._manage_loaded = False
@@ -207,6 +210,7 @@ class MainWindow(QMainWindow):
         self.notify_sent.connect(self._on_notify_sent)
         self.diag_finished.connect(self._on_diag_finished)
         self.update_checked.connect(self._on_update_checked)
+        self.file_verify_checked.connect(self._on_file_verify_checked)
         # G67-9：工作线程日志桥 → GUI 线程写模型/视图（跨线程 emit 自动 QueuedConnection）
         self._log_line.connect(self._emit_log)
         # G69-18：告警命中 → GUI 线程弹通知 + 写日志
@@ -1409,6 +1413,10 @@ class MainWindow(QMainWindow):
         """
         self._ensure_log_buffer()
         self.log.append(time, level, text)
+        if getattr(self, "_close_requested", False):
+            # 关闭流程已停掉渲染节流定时器：再 append 会重新武装 QTimerEvent，
+            # 窗口销毁后命中 activateTimers 解引用已释放对象（G69-18 崩溃类）
+            return
         # 节流：把待渲染条目并入批量，由 LogBuffer 定时器统一 flush
         from .theme import LogEvent as _LE
         self._log_buffer.append(_LE(time, level, text))
@@ -1873,7 +1881,7 @@ class MainWindow(QMainWindow):
         （它们在窗口可见时执行）。
         """
         try:
-            return bool(self.isVisible())
+            return bool(self.isVisible()) and not getattr(self, "_close_requested", False)
         except Exception:
             return False
 
@@ -1886,6 +1894,12 @@ class MainWindow(QMainWindow):
         """
         from .update_flow import on_checked
         return on_checked(self, has_new, ver, url, err, sha)
+
+    def _on_file_verify_checked(self, actual: str, outcome: str,
+                                expected: str) -> None:
+        """下载文件哈希完成槽：恢复按钮后在 GUI 线程展示结论。"""
+        from .update_flow import on_file_verified
+        return on_file_verified(self, actual, outcome, expected)
 
     def _check_update_silent(self):
         """启动后静默检查更新（实现在 `update_flow.check_silent`）。"""

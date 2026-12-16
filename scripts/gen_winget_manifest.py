@@ -94,6 +94,8 @@ def main(argv=None) -> int:
                     help="安装包路径（默认 dist/Git-clone-Max.exe）")
     ap.add_argument("--check", action="store_true",
                     help="只校验：产物与清单里的版本/sha256 是否一致（不一致 → 退出码 1）")
+    ap.add_argument("--check-version", action="store_true",
+                    help="只校验版本与下载 URL 是否一致（忽略 sha256；供 CI 新构建校验）")
     args = ap.parse_args(argv)
 
     from gcm import __version__
@@ -111,6 +113,26 @@ def main(argv=None) -> int:
         return 2
 
     out_dir = Path(args.out)
+    if args.check_version:
+        # PyInstaller 产物不可逐字节复现：CI 新建的 exe sha 与已发布清单的 sha 必然不同。
+        # 版本/URL 是确定性字段，CI 只校这些；sha 校验（--check）留给发布机。
+        problems = []
+        for name, content in files.items():
+            target = out_dir / name
+            if not target.is_file():
+                problems.append(f"缺少 {name}")
+                continue
+            existing = [l for l in target.read_text(encoding="utf-8").splitlines()
+                        if not l.startswith("    InstallerSha256:")]
+            expected = [l for l in content.splitlines()
+                        if not l.startswith("    InstallerSha256:")]
+            if existing != expected:
+                problems.append(f"{name} 的版本/URL 与当前源码不一致")
+        if problems:
+            print("[FAIL] " + "；".join(problems), file=sys.stderr)
+            return 1
+        print(f"[OK] winget 清单版本/URL 与源码一致（{__version__}）")
+        return 0
     if args.check:
         problems = []
         for name, content in files.items():

@@ -103,7 +103,7 @@ class TestFailureActionKind(unittest.TestCase):
         from gcm.app import errors
         cats = (errors.CAT_NETWORK, errors.CAT_AUTH, errors.CAT_PLATFORM,
                 errors.CAT_LOCAL, errors.CAT_NOT_FOUND, errors.CAT_CANCELLED,
-                errors.CAT_OTHER)
+                errors.CAT_BUDGET, errors.CAT_OTHER)
         for cat in cats:
             with self.subTest(cat=cat):
                 self.assertIn(errors.action_kind_for(cat), errors.ACTION_KINDS)

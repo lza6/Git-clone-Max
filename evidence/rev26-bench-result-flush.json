@@ -1,0 +1,11 @@
+{
+  "rows": 500,
+  "result_p50_ms": 6.526,
+  "result_p95_ms": 8.975,
+  "result_max_ms": 10.934,
+  "result_total_ms": 3323.2,
+  "pump_ms": 61.494,
+  "paint_ms": 27.246,
+  "over_100ms": 0,
+  "progress_widgets": 0
+}

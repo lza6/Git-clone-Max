@@ -1,7 +1,7 @@
 # Git-clone-Max
 
 > GitHub 仓库批量并行下载 / 增量更新 / 入库追踪 的桌面工具（PyQt6）。
-> **当前版本：v9.27.1** · 逐版本历史见 `gcm/__init__.py` 的 `__changelog__`。
+> **当前版本：v9.27.2** · 逐版本历史见 `gcm/__init__.py` 的 `__changelog__`。
 > **v5.0：多平台直克隆** — GitLab / Gitee / Codeberg / Bitbucket / 自建主机（HTTPS/SSH/短格式/子组）同样支持。
 > 克隆目录一律 `host__作者__仓库`（GitHub 为 `作者__仓库`），本地改动永不覆盖。
 
@@ -285,9 +285,9 @@ python -m coverage run --source=gcm -m unittest discover -s tests
 ## 发布
 
 ```bash
-git tag v9.27.1   # 示例；发版时替换成当次版本（守卫会校验文档里的版本号）
+git tag v9.27.2   # 示例；发版时替换成当次版本（守卫会校验文档里的版本号）
 git push origin main --tags
-python scripts/publish_release.py --tag v9.27.1   # 自动上传 exe 到 GitHub Release
+python scripts/publish_release.py --tag v9.27.2   # 自动上传 exe 到 GitHub Release
 ```
 
 ## License

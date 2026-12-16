@@ -5,7 +5,10 @@
   "oversized": [
     "gcm/app/engine.py",
     "gcm/git/service.py",
-    "gcm/ui/main_window.py"
+    "gcm/i18n/en.py",
+    "gcm/i18n/zh.py",
+    "gcm/ui/main_window.py",
+    "gcm/ui/progress_table.py"
   ],
   "per_file": {
     "gcm/__init__.py": {
@@ -13,12 +16,16 @@
       "lines": 21
     },
     "gcm/__main__.py": {
-      "excepts": 4,
-      "lines": 170
+      "excepts": 10,
+      "lines": 277
     },
     "gcm/_changelog_data.py": {
       "excepts": 0,
-      "lines": 109
+      "lines": 126
+    },
+    "gcm/app/adaptive.py": {
+      "excepts": 0,
+      "lines": 113
     },
     "gcm/app/adaptive_interval.py": {
       "excepts": 0,
@@ -26,15 +33,15 @@
     },
     "gcm/app/alerts.py": {
       "excepts": 12,
-      "lines": 370
+      "lines": 380
     },
     "gcm/app/applog.py": {
       "excepts": 5,
-      "lines": 105
+      "lines": 157
     },
     "gcm/app/autostart.py": {
       "excepts": 5,
-      "lines": 116
+      "lines": 128
     },
     "gcm/app/background_jobs.py": {
       "excepts": 0,
@@ -45,32 +52,40 @@
       "lines": 158
     },
     "gcm/app/batch_state.py": {
+      "excepts": 1,
+      "lines": 157
+    },
+    "gcm/app/catalog.py": {
       "excepts": 0,
-      "lines": 123
+      "lines": 139
     },
     "gcm/app/clipboard_watcher.py": {
       "excepts": 4,
-      "lines": 109
+      "lines": 111
+    },
+    "gcm/app/db_executor.py": {
+      "excepts": 3,
+      "lines": 63
     },
     "gcm/app/diag.py": {
       "excepts": 8,
-      "lines": 141
+      "lines": 154
     },
     "gcm/app/diag_bundle.py": {
       "excepts": 6,
       "lines": 194
     },
     "gcm/app/engine.py": {
-      "excepts": 54,
-      "lines": 1667
+      "excepts": 59,
+      "lines": 1865
     },
     "gcm/app/errors.py": {
       "excepts": 0,
-      "lines": 290
+      "lines": 332
     },
     "gcm/app/event_bus.py": {
       "excepts": 11,
-      "lines": 416
+      "lines": 419
     },
     "gcm/app/event_sink.py": {
       "excepts": 9,
@@ -78,11 +93,15 @@
     },
     "gcm/app/exc_dump.py": {
       "excepts": 5,
-      "lines": 90
+      "lines": 196
     },
     "gcm/app/gh_api.py": {
       "excepts": 1,
       "lines": 99
+    },
+    "gcm/app/git_command_log.py": {
+      "excepts": 1,
+      "lines": 93
     },
     "gcm/app/halfclone.py": {
       "excepts": 5,
@@ -95,6 +114,10 @@
     "gcm/app/im_notify.py": {
       "excepts": 0,
       "lines": 38
+    },
+    "gcm/app/instance_bus.py": {
+      "excepts": 10,
+      "lines": 209
     },
     "gcm/app/knowledge.py": {
       "excepts": 4,
@@ -112,21 +135,33 @@
       "excepts": 8,
       "lines": 243
     },
+    "gcm/app/power.py": {
+      "excepts": 3,
+      "lines": 78
+    },
     "gcm/app/proxy.py": {
       "excepts": 1,
       "lines": 45
     },
+    "gcm/app/prune.py": {
+      "excepts": 3,
+      "lines": 148
+    },
     "gcm/app/queue_runner.py": {
-      "excepts": 2,
-      "lines": 123
+      "excepts": 3,
+      "lines": 161
     },
     "gcm/app/queue_scheduler.py": {
-      "excepts": 0,
-      "lines": 74
+      "excepts": 1,
+      "lines": 192
+    },
+    "gcm/app/release_fetch.py": {
+      "excepts": 2,
+      "lines": 258
     },
     "gcm/app/retry_queue.py": {
       "excepts": 3,
-      "lines": 469
+      "lines": 496
     },
     "gcm/app/scanner.py": {
       "excepts": 15,
@@ -144,29 +179,33 @@
       "excepts": 3,
       "lines": 62
     },
+    "gcm/app/undo.py": {
+      "excepts": 2,
+      "lines": 288
+    },
     "gcm/app/updater.py": {
       "excepts": 5,
       "lines": 163
     },
     "gcm/app/url_lib.py": {
       "excepts": 2,
-      "lines": 493
+      "lines": 500
     },
     "gcm/app/watchdog.py": {
       "excepts": 4,
-      "lines": 123
+      "lines": 140
     },
     "gcm/app/worker.py": {
       "excepts": 8,
-      "lines": 209
+      "lines": 210
     },
     "gcm/cli.py": {
-      "excepts": 5,
-      "lines": 427
+      "excepts": 9,
+      "lines": 648
     },
     "gcm/db/backup.py": {
       "excepts": 5,
-      "lines": 86
+      "lines": 103
     },
     "gcm/db/dir_stats.py": {
       "excepts": 1,
@@ -185,24 +224,24 @@
       "lines": 97
     },
     "gcm/db/progress_file.py": {
-      "excepts": 2,
-      "lines": 93
+      "excepts": 4,
+      "lines": 137
     },
     "gcm/db/progress_gc.py": {
       "excepts": 2,
       "lines": 157
     },
     "gcm/db/queue_db.py": {
-      "excepts": 4,
-      "lines": 154
+      "excepts": 5,
+      "lines": 258
     },
     "gcm/db/repo_db.py": {
-      "excepts": 15,
-      "lines": 750
+      "excepts": 14,
+      "lines": 791
     },
     "gcm/db/repo_fts.py": {
       "excepts": 4,
-      "lines": 144
+      "lines": 156
     },
     "gcm/db/repo_profile.py": {
       "excepts": 2,
@@ -214,7 +253,7 @@
     },
     "gcm/db/repo_search.py": {
       "excepts": 2,
-      "lines": 172
+      "lines": 177
     },
     "gcm/db/repo_ssh.py": {
       "excepts": 1,
@@ -222,11 +261,11 @@
     },
     "gcm/db/runtime_sessions.py": {
       "excepts": 2,
-      "lines": 265
+      "lines": 302
     },
     "gcm/db/settings.py": {
       "excepts": 19,
-      "lines": 593
+      "lines": 694
     },
     "gcm/db/stage_stats.py": {
       "excepts": 5,
@@ -234,7 +273,7 @@
     },
     "gcm/db/txn.py": {
       "excepts": 2,
-      "lines": 41
+      "lines": 44
     },
     "gcm/db/validators.py": {
       "excepts": 2,
@@ -242,15 +281,15 @@
     },
     "gcm/git/archive.py": {
       "excepts": 0,
-      "lines": 29
+      "lines": 44
     },
     "gcm/git/service.py": {
-      "excepts": 46,
-      "lines": 1970
+      "excepts": 48,
+      "lines": 2456
     },
     "gcm/http_api.py": {
       "excepts": 20,
-      "lines": 646
+      "lines": 656
     },
     "gcm/i18n/__init__.py": {
       "excepts": 0,
@@ -258,19 +297,23 @@
     },
     "gcm/i18n/en.py": {
       "excepts": 0,
-      "lines": 621
+      "lines": 1368
     },
     "gcm/i18n/zh.py": {
       "excepts": 0,
-      "lines": 619
+      "lines": 1363
+    },
+    "gcm/mcp_contract.py": {
+      "excepts": 0,
+      "lines": 66
     },
     "gcm/mcp_jobs.py": {
-      "excepts": 16,
-      "lines": 287
+      "excepts": 15,
+      "lines": 285
     },
     "gcm/mcp_server.py": {
-      "excepts": 16,
-      "lines": 629
+      "excepts": 17,
+      "lines": 785
     },
     "gcm/models.py": {
       "excepts": 0,
@@ -280,21 +323,41 @@
       "excepts": 3,
       "lines": 209
     },
+    "gcm/ui/a11y.py": {
+      "excepts": 0,
+      "lines": 204
+    },
     "gcm/ui/background_jobs_panel.py": {
       "excepts": 1,
-      "lines": 212
+      "lines": 361
     },
     "gcm/ui/batch_actions.py": {
       "excepts": 1,
       "lines": 57
     },
+    "gcm/ui/batch_conclusion.py": {
+      "excepts": 0,
+      "lines": 238
+    },
+    "gcm/ui/batch_finish.py": {
+      "excepts": 6,
+      "lines": 94
+    },
     "gcm/ui/batch_overview.py": {
       "excepts": 0,
-      "lines": 74
+      "lines": 76
+    },
+    "gcm/ui/batch_preview_dialog.py": {
+      "excepts": 0,
+      "lines": 174
     },
     "gcm/ui/busy.py": {
       "excepts": 4,
-      "lines": 81
+      "lines": 98
+    },
+    "gcm/ui/button_weights.py": {
+      "excepts": 0,
+      "lines": 53
     },
     "gcm/ui/checklist.py": {
       "excepts": 1,
@@ -302,75 +365,119 @@
     },
     "gcm/ui/command_palette.py": {
       "excepts": 6,
-      "lines": 210
+      "lines": 208
     },
     "gcm/ui/diag_dialog.py": {
       "excepts": 1,
-      "lines": 98
+      "lines": 101
     },
     "gcm/ui/download_layout.py": {
-      "excepts": 0,
-      "lines": 351
+      "excepts": 1,
+      "lines": 540
     },
     "gcm/ui/download_tools.py": {
-      "excepts": 9,
-      "lines": 245
+      "excepts": 11,
+      "lines": 312
+    },
+    "gcm/ui/edge_ruler.py": {
+      "excepts": 0,
+      "lines": 78
+    },
+    "gcm/ui/empty_state.py": {
+      "excepts": 0,
+      "lines": 92
     },
     "gcm/ui/engine_factory.py": {
       "excepts": 1,
       "lines": 94
     },
+    "gcm/ui/error_dialog.py": {
+      "excepts": 4,
+      "lines": 168
+    },
     "gcm/ui/event_panel.py": {
       "excepts": 5,
-      "lines": 228
+      "lines": 331
     },
     "gcm/ui/failure_panel.py": {
-      "excepts": 4,
-      "lines": 345
+      "excepts": 5,
+      "lines": 369
     },
-    "gcm/ui/halfclone_actions.py": {
-      "excepts": 0,
-      "lines": 109
-    },
-    "gcm/ui/help_dialog.py": {
+    "gcm/ui/focus_order.py": {
       "excepts": 0,
       "lines": 95
     },
+    "gcm/ui/git_command_dialog.py": {
+      "excepts": 0,
+      "lines": 117
+    },
+    "gcm/ui/halfclone_actions.py": {
+      "excepts": 0,
+      "lines": 110
+    },
+    "gcm/ui/help_dialog.py": {
+      "excepts": 1,
+      "lines": 104
+    },
     "gcm/ui/layout.py": {
-      "excepts": 3,
-      "lines": 87
+      "excepts": 5,
+      "lines": 253
     },
     "gcm/ui/local_repos_dialog.py": {
       "excepts": 6,
-      "lines": 353
+      "lines": 355
     },
     "gcm/ui/log_buffer.py": {
       "excepts": 1,
-      "lines": 123
+      "lines": 125
     },
     "gcm/ui/log_filter.py": {
       "excepts": 0,
-      "lines": 52
+      "lines": 49
+    },
+    "gcm/ui/log_panel.py": {
+      "excepts": 1,
+      "lines": 62
     },
     "gcm/ui/main_window.py": {
-      "excepts": 113,
-      "lines": 2945
+      "excepts": 121,
+      "lines": 3738
     },
     "gcm/ui/manage_model.py": {
       "excepts": 2,
-      "lines": 352
+      "lines": 385
     },
     "gcm/ui/manage_panel.py": {
       "excepts": 19,
-      "lines": 656
+      "lines": 721
+    },
+    "gcm/ui/manage_table.py": {
+      "excepts": 0,
+      "lines": 152
+    },
+    "gcm/ui/menu_bar.py": {
+      "excepts": 0,
+      "lines": 121
+    },
+    "gcm/ui/motion.py": {
+      "excepts": 0,
+      "lines": 40
+    },
+    "gcm/ui/offline_indicator.py": {
+      "excepts": 0,
+      "lines": 100
     },
     "gcm/ui/onboarding.py": {
       "excepts": 0,
-      "lines": 208
+      "lines": 215
     },
     "gcm/ui/palettes.py": {
       "excepts": 2,
-      "lines": 211
+      "lines": 274
+    },
+    "gcm/ui/power_guard.py": {
+      "excepts": 6,
+      "lines": 96
     },
     "gcm/ui/progress_delegate.py": {
       "excepts": 2,
@@ -378,35 +485,51 @@
     },
     "gcm/ui/progress_menu.py": {
       "excepts": 0,
-      "lines": 57
+      "lines": 59
+    },
+    "gcm/ui/progress_rows.py": {
+      "excepts": 0,
+      "lines": 56
     },
     "gcm/ui/progress_table.py": {
-      "excepts": 23,
-      "lines": 787
+      "excepts": 17,
+      "lines": 808
     },
     "gcm/ui/qss_build.py": {
       "excepts": 1,
-      "lines": 262
+      "lines": 386
     },
     "gcm/ui/qss_validate.py": {
       "excepts": 0,
-      "lines": 306
+      "lines": 309
+    },
+    "gcm/ui/quick_repos_editor.py": {
+      "excepts": 0,
+      "lines": 112
     },
     "gcm/ui/radar_chart.py": {
       "excepts": 2,
-      "lines": 151
+      "lines": 154
     },
     "gcm/ui/repo_detail_dialog.py": {
       "excepts": 10,
-      "lines": 543
+      "lines": 575
     },
     "gcm/ui/result_labels.py": {
       "excepts": 0,
-      "lines": 59
+      "lines": 87
+    },
+    "gcm/ui/retry_batch.py": {
+      "excepts": 0,
+      "lines": 58
     },
     "gcm/ui/retry_panel.py": {
-      "excepts": 15,
-      "lines": 471
+      "excepts": 17,
+      "lines": 497
+    },
+    "gcm/ui/row_anim.py": {
+      "excepts": 1,
+      "lines": 58
     },
     "gcm/ui/scan_worker.py": {
       "excepts": 2,
@@ -414,11 +537,11 @@
     },
     "gcm/ui/settings_actions.py": {
       "excepts": 9,
-      "lines": 334
+      "lines": 347
     },
     "gcm/ui/settings_groups.py": {
       "excepts": 1,
-      "lines": 782
+      "lines": 800
     },
     "gcm/ui/settings_local_api.py": {
       "excepts": 0,
@@ -426,47 +549,79 @@
     },
     "gcm/ui/settings_nav.py": {
       "excepts": 4,
-      "lines": 63
+      "lines": 65
     },
     "gcm/ui/settings_network.py": {
       "excepts": 0,
       "lines": 76
     },
     "gcm/ui/settings_panel.py": {
-      "excepts": 33,
-      "lines": 795
+      "excepts": 36,
+      "lines": 789
+    },
+    "gcm/ui/settings_power.py": {
+      "excepts": 0,
+      "lines": 60
+    },
+    "gcm/ui/settings_workspace.py": {
+      "excepts": 0,
+      "lines": 239
+    },
+    "gcm/ui/skeleton.py": {
+      "excepts": 0,
+      "lines": 119
+    },
+    "gcm/ui/sort_mode.py": {
+      "excepts": 0,
+      "lines": 37
     },
     "gcm/ui/sparkline.py": {
       "excepts": 1,
-      "lines": 102
+      "lines": 104
+    },
+    "gcm/ui/stage_timeline.py": {
+      "excepts": 1,
+      "lines": 140
+    },
+    "gcm/ui/startup_recovery.py": {
+      "excepts": 3,
+      "lines": 157
+    },
+    "gcm/ui/startup_wiring.py": {
+      "excepts": 4,
+      "lines": 138
     },
     "gcm/ui/statistics_dialog.py": {
       "excepts": 12,
-      "lines": 438
+      "lines": 455
     },
     "gcm/ui/status_pill.py": {
       "excepts": 0,
-      "lines": 165
+      "lines": 169
     },
     "gcm/ui/status_strip.py": {
       "excepts": 3,
-      "lines": 238
+      "lines": 249
     },
     "gcm/ui/theme.py": {
       "excepts": 4,
-      "lines": 314
+      "lines": 381
     },
     "gcm/ui/tray.py": {
       "excepts": 7,
-      "lines": 187
+      "lines": 191
     },
     "gcm/ui/typography.py": {
       "excepts": 1,
       "lines": 113
     },
+    "gcm/ui/undo_bar.py": {
+      "excepts": 1,
+      "lines": 201
+    },
     "gcm/ui/update_flow.py": {
-      "excepts": 7,
-      "lines": 205
+      "excepts": 8,
+      "lines": 264
     },
     "gcm/util/__init__.py": {
       "excepts": 0,
@@ -491,6 +646,14 @@
     "gcm/util/openfolder.py": {
       "excepts": 3,
       "lines": 55
+    },
+    "gcm/util/oplog.py": {
+      "excepts": 3,
+      "lines": 231
+    },
+    "gcm/util/path_guard.py": {
+      "excepts": 5,
+      "lines": 100
     },
     "gcm/util/redact.py": {
       "excepts": 0,

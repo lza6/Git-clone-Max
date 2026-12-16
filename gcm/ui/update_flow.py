@@ -20,9 +20,11 @@
 """
 from __future__ import annotations
 
+import contextlib
 import threading
 
 from ..i18n import tr
+from ..util.hashfile import OUTCOME_UNREADABLE
 from .theme import LogLevel
 
 
@@ -114,7 +116,7 @@ def on_checked(win, has_new: bool, ver: str, url: str, err: str,
 
 
 def verify_downloaded_file(win) -> None:
-    """G80-B4-2：校验用户下载的安装包（sha256 与发布方公布值比对）。
+    """校验用户下载的安装包，哈希计算在后台线程执行。
 
     为什么值得做：更新提示里一直让用户自己 `certutil -hashfile` 手抄比对 ——
     对目标用户（小白）等于没做。这里把「选文件 → 算 sha256 → 比对 → 给结论」收敛成一步，
@@ -122,13 +124,8 @@ def verify_downloaded_file(win) -> None:
     """
     from PyQt6.QtWidgets import QFileDialog
 
-    from ..util.hashfile import (
-        OUTCOME_MATCH,
-        OUTCOME_MISMATCH,
-        OUTCOME_UNREADABLE,
-        verify_by_sha256,
-    )
-
+    if getattr(win, "_verify_file_running", False):
+        return
     expected = str(getattr(win, "_last_release_sha", "") or "").strip()
     if not expected:
         # 没有发布方校验值时不弹文件选择器，直接说清怎么拿到基准值
@@ -141,7 +138,64 @@ def verify_downloaded_file(win) -> None:
         win, tr("选择下载的安装包"), "", tr("安装包 (*.exe *.zip);;所有文件 (*)"))
     if not path:
         return
-    ok, actual, outcome = verify_by_sha256(path, expected)
+
+    win._verify_file_running = True
+    with contextlib.suppress(Exception):
+        getattr(win, "btn_verify_file", None).setEnabled(False)
+    with contextlib.suppress(Exception):
+        win.statusBar().showMessage(tr("正在校验下载的文件…"))
+
+    def _worker():
+        from ..util.hashfile import verify_by_sha256
+
+        actual, outcome = "", OUTCOME_UNREADABLE
+        with contextlib.suppress(Exception):
+            _ok, actual, outcome = verify_by_sha256(path, expected)
+        with contextlib.suppress(RuntimeError):
+            win.file_verify_checked.emit(str(actual), str(outcome), expected)
+
+    try:
+        threading.Thread(
+            target=_worker, daemon=True, name="gcm-verify-download").start()
+    except Exception as e:  # noqa: BLE001 —— 线程启动失败必须恢复入口
+        win._verify_file_running = False
+        with contextlib.suppress(Exception):
+            getattr(win, "btn_verify_file", None).setEnabled(True)
+        with contextlib.suppress(Exception):
+            win.statusBar().clearMessage()
+        _msgbox().warning(
+            win, tr("校验下载的文件"),
+            tr("无法启动文件校验：{e}").format(e=e))
+
+
+def on_file_verified(win, actual: str, outcome: str, expected: str) -> None:
+    """后台哈希完成槽（GUI 线程）：先恢复入口，再展示校验结论。"""
+    from ..util.hashfile import (
+        OUTCOME_MATCH,
+        OUTCOME_MISMATCH,
+        OUTCOME_UNREADABLE,
+    )
+
+    win._verify_file_running = False
+    with contextlib.suppress(Exception):
+        getattr(win, "btn_verify_file", None).setEnabled(True)
+    with contextlib.suppress(Exception):
+        win.statusBar().clearMessage()
+
+    if not win._can_show_modal():
+        with contextlib.suppress(Exception):
+            from .main_window import _fmt_dt
+            if outcome == OUTCOME_MATCH:
+                text = tr("校验通过。SHA256：{v}").format(v=actual)
+            elif outcome == OUTCOME_MISMATCH:
+                text = tr("校验不通过：期望 {exp}，实际 {act}").format(
+                    exp=expected, act=actual)
+            else:
+                text = tr("文件校验无法完成")
+            win._emit_log(_fmt_dt(), LogLevel.WARN
+                          if outcome != OUTCOME_MATCH else LogLevel.INFO, text)
+        return
+
     if outcome == OUTCOME_MATCH:
         _msgbox().information(win, tr("校验通过"),
                               tr("文件与发布方公布值一致。\nSHA256：{v}").format(v=actual))
@@ -206,4 +260,5 @@ def check_silent(win) -> None:
     threading.Thread(target=_worker, daemon=True, name="gcm-update-silent").start()
 
 
-__all__ = ["check_now", "on_checked", "check_silent"]
+__all__ = ["check_now", "on_checked", "verify_downloaded_file",
+           "on_file_verified", "check_silent"]

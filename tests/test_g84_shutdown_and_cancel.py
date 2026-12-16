@@ -28,7 +28,7 @@ def _src(p: pathlib.Path) -> str:
 
 class TestSubmoduleBudget(unittest.TestCase):
     def test_submodule_update_passes_budget(self):
-        """子模块那条 `run_git_ui([... 'submodule', 'update' ...])` 必须带 budget。
+        """子模块更新必须复用仓库级 budget_deadline。
 
         用 AST 而不是 grep：`grep submodule` 会命中 `bool(self._submodule)`、
         `cmd.append('--recurse-submodules')` 这些无关位置（第一版就这么误报过）。
@@ -51,8 +51,8 @@ class TestSubmoduleBudget(unittest.TestCase):
         self.assertTrue(found, "没找到 submodule update 的 run_git_ui 调用（代码结构变了？）")
         for call in found:
             kws = {k.arg for k in call.keywords}
-            self.assertIn("budget", kws,
-                          "子模块更新没有传 budget —— 卡住的子模块会绕过单仓时间预算")
+            self.assertIn("budget_deadline", kws,
+                          "子模块更新没有传 budget_deadline —— 会重新获得整份预算")
             self.assertIn("retries", kws)
 
 
