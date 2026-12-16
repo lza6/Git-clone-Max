@@ -529,7 +529,7 @@ EPIPE 还是 ECONNRESET 是 OS 内核时序决定的，同一平台都会变。�
   e2e-smoke+perf-baseline success）。tag run 49776126199 因 Immutable Releases 不可重跑，红在修复前的打印编码。
 
 ## 2026-12-17 · 终局审计第二轮（v9.27.2 代码 + 两处小修）
-- 守卫/文档/CI 相关 180 例：`unittest tests.test_publish tests.test_c1_wiring tests.test_g81_knowledge tests.test_g67_docs_freshness tests.test_g84_bump_version tests.test_g66_patch tests.test_g81_changelog tests.test_g80_hygiene` → Ran 180 OK (skipped=1)；`doc_drift_check` → DRIFT 0（审计前基线）。
+- 守卫/文档/CI 相关（终轮，含新守卫）193 例：`unittest tests.test_publish tests.test_c1_wiring tests.test_g81_knowledge tests.test_g67_docs_freshness tests.test_g84_bump_version tests.test_g66_patch tests.test_g81_changelog tests.test_g80_hygiene tests.test_g84_quality_gates` → Ran 193 OK (skipped=1)（`evidence/rev26-audit2-guards.log`）；`doc_drift_check` → DRIFT 0（审计前基线为 180 例，修完新加 g84_quality_gates 后复跑 193）。
 - 真实调用重跑（9.27.2 代码）：`scripts/realcalls_rev17.py` → VERDICT PASS，握手 v9.27.2（`evidence/realcalls-rev17.json` 刷新）；`scripts/realcalls_quickstart.py` → cli_dry_run / mcp_handshake / http_sse 3 OK（`evidence/rev21-quickstart.json` 刷新，`version_tail` 9.27.2）。
 - 新修 1：`GcmApiServer.allow_reuse_address = sys.platform != "win32"`（Windows 上第二个 `--serve` 不再抢占同端口，返回 2）；守卫 `tests.test_g66_patch.TestHttpApiBindHardening.test_second_server_same_port_rejected`（负控：`allow_reuse_address=True` 时二次绑定成功复现 bug）；`test_g56_api_extra/write/contract`、`test_g69_security_fixes` OK；ruff/mypy 绿。
 - 新修 2：`scripts/select_tests.py` 入口 stdout/stderr 强制 UTF-8（cp1252 控制台打中文不再 `UnicodeEncodeError`）；守卫 `tests.test_g84_quality_gates.TestSelectTests.test_cp1252_console_does_not_break_cn_output`（`PYTHONIOENCODING=cp1252` 子进程 exit 0）；负控：同环境直接 `print` 中文复现异常。
