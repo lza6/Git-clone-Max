@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rev26 变更报告 — 单仓时间预算 + Git 状态恢复 + 下载校验异步 + tag 触达打包（v9.27.2）</title>
+<style>
+  :root { --bg:#0b0e10; --panel:#12171a; --text:#e8e3da; --dim:#9c978e; --accent:#35c8b4; --warn:#d29922; --err:#e06b5c; --line:#242c31; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f4f0e8; --panel:#fffdf8; --text:#16191b; --dim:#5c574f; --accent:#0f7c70; --warn:#8a6116; --err:#b3402f; --line:#ddd5c8; } }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.65 "Microsoft YaHei UI", system-ui, sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:24px; letter-spacing:.5px; }
+  h2 { font-size:17px; margin-top:40px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .meta { color:var(--dim); font-size:12.5px; }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:13px; }
+  th,td { border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--panel); font-weight:600; }
+  code { font:12px "Cascadia Mono", Consolas, monospace; background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
+  .ok { color:var(--accent); font-weight:600; }
+  .risk { color:var(--warn); font-weight:600; }
+  .err { color:var(--err); font-weight:600; }
+  blockquote { border-left:3px solid var(--accent); margin:14px 0; padding:4px 14px; color:var(--dim); background:var(--panel); }
+  details { margin:10px 0; padding:10px 14px; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
+  summary { cursor:pointer; font-weight:600; }
+</style>
+</head>
+<body><main>
+
+<h1>Rev26 变更报告 — 单仓时间预算 + Git 状态恢复 + 下载校验异步 + tag 触达打包（v9.27.2）</h1>
+<p class="meta">2026-12-16 · commit <code>f3124f8</code>（特性）+ <code>2d84c27</code> / <code>38e87ef</code> / <code>2fbabcf</code>（发布后 CI 修复）+ <code>bbb9b97</code>（文档回填）· tag <code>v9.27.2</code> · Release id 484624694 · 证据：<code>docs/验证记录-20261216.md</code>、<code>evidence/acceptance-rev26.json</code>、<code>evidence/rev26-*.json</code>、<code>evidence/v9272-health-release.json</code>、<code>evidence/rev26-download-verify.json</code>、<code>evidence/code-review-rev26-*.md</code></p>
+
+<h2>1. 上下文：为什么做这次变更</h2>
+<p>四项交付来自 Rev26 计划与既有工单：① 单仓时间预算（B1）—— 此前超时按单条命令计，一次同步可在“每条命令都没超时”的情况下累计远超用户设定；② Git 状态恢复 —— 探测失败时可能误删带用户文件的目录，bare 与 worktree 更新路径也会被镜像开关带偏；③ 下载文件校验线程化（B3）—— 大文件哈希在主线程会卡界面；④ 发布 tag 触达打包（D-03）—— 推 tag 后不自动跑 <code>packaging</code> 门禁。发布后 CI 又暴露了三个只在远端 runner 上出现的问题（Windows cp1252 打印、macOS 半截 JSON、Windows 快集静默退出），随修复一并记录在本报告。</p>
+
+<h2>2. 直觉：关键决策与取舍</h2>
+<table>
+<tr><th>决策</th><th>选择与理由</th></tr>
+<tr><td>探测失败不删目录</td><td><code>_repository_state</code> 五态：git 探测超时/异常/<code>safe.directory</code>/已有 <code>.git</code> 且带用户文件时报错 → <code>unknown</code>，直接 FAILED 不碰目录。只在确认“无用户文件可清”时才判 <code>invalid</code> 并清理（D 类复审 D1-P1 后收紧）。</td></tr>
+<tr><td>按真实形态路由</td><td><code>_update</code> 经 <code>_repository_state</code> 分流：bare → <code>_update_bare_mirror</code>；worktree → fetch/merge。空仓先 fetch 再判 ff/EMPTY；<code>_head_sha</code>/<code>_remote_head</code> 加 <code>--verify</code> + hex 校验（空 bare 回显 <code>HEAD</code> 不再当提交）。</td></tr>
+<tr><td>时间预算单源</td><td><code>sync()</code> 生成唯一单调 <code>budget_deadline</code>，贯穿 clone 降级/镜像探测/更新/空仓恢复/子模块/合并；<code>_bounded_network_timeout</code> 裁剪命令与重试；预算裁剪过的探测失败不写镜像健康缓存；<code>CAT_BUDGET</code> 不可重试。</td></tr>
+<tr><td>校验线程化</td><td>后台线程 <code>gcm-verify-download</code> + <code>file_verify_checked</code> 信号；关闭窗口后迟到结果只落日志，不再弹窗；<code>_emit_log</code> 关窗后不再武装渲染定时器。</td></tr>
+<tr><td>tag 触达打包</td><td><code>push.tags ['v*']</code>；5 个测试 job 在 tag 上 <code>if</code> 跳过，仅 <code>packaging</code> 运行（无 <code>needs:</code>）；<code>gen_winget_manifest.py --check-version</code> 忽略不可复现的 <code>InstallerSha256</code>。</td></tr>
+<tr><td>发布后 CI 修复边界</td><td>只修让门禁变红的三处真因（UTF-8 输出、半截 JSON 视为已观察到的丢失、Qt 日志强制 stderr + 槽异常钩子）；不改任何断言阈值。tag run 因 Immutable Releases 不可移动，保持红并写入 known-issues。</td></tr>
+</table>
+
+<h2>3. 做了什么</h2>
+<table>
+<tr><th>类别</th><th>内容</th><th>文件</th></tr>
+<tr><td>Git 状态恢复</td><td>五态 <code>_repository_state</code>；<code>_git_out</code> 加 <code>-c core.longpaths=true</code>；<code>_rmtree_readonly</code> 清只读位；<code>_prepare_invalid_repo</code> 文案走 <code>tr()</code>；<code>_resolve_remote_ref</code> 用 <code>%(upstream:short)</code> 并处理 <code>remote=.</code> 与 unborn 分支</td><td><code>gcm/git/service.py</code>、<code>tests/test_core.py</code>、<code>tests/test_g58_mirror_failover.py</code></td></tr>
+<tr><td>单仓时间预算</td><td>唯一 <code>budget_deadline</code> 贯穿各阶段；<code>CAT_BUDGET</code>（<code>time_budget</code>，不可重试，<code>action_kind=open_settings</code>）；<code>_is_budget_text</code> 中英文识别；<code>CloneWorker</code> 透传 <code>time_budget</code></td><td><code>gcm/git/service.py</code>、<code>gcm/app/errors.py</code>、<code>gcm/ui/engine_factory.py</code>、<code>tests/test_g71_event_stream.py</code>、<code>tests/test_c2_ux.py</code></td></tr>
+<tr><td>下载校验异步</td><td>后台线程 + 信号；按钮禁用/恢复覆盖成功/失败/不可读/线程启动失败；<code>_can_show_modal</code> 叠加 <code>not _close_requested</code></td><td><code>gcm/ui/main_window.py</code>（方法级改动）、<code>gcm/ui/settings_groups.py</code>、<code>tests/test_g80_verify_file.py</code></td></tr>
+<tr><td>发布 tag 触达打包</td><td>CI tag 触发 + 5 个测试 job skip；<code>gen_winget_manifest --check-version</code>；CHECKLIST 明确先推 main 再推 tag</td><td><code>.github/workflows/ci.yml</code>、<code>scripts/gen_winget_manifest.py</code>、<code>docs/RELEASE_CHECKLIST.md</code>、<code>tests/test_publish.py</code></td></tr>
+<tr><td>发布后 CI 修复</td><td><code>gen_winget_manifest</code> 强制 stdout/stderr UTF-8；半截 JSON 视为已观察到丢失；<code>ci_run_fast.py</code> 装 <code>sys.excepthook</code> 钩子 + <code>QT_FORCE_STDERR_LOGGING=1</code></td><td><code>scripts/gen_winget_manifest.py</code>、<code>tests/test_g69_regressions.py</code>、<code>scripts/ci_run_fast.py</code></td></tr>
+<tr><td>质量棘轮 / 像素基线</td><td>重定 <code>quality_baseline.json</code>（163 模块，超限 6）；超限集合改读 <code>dev_metrics.ACCEPTED_OVERSIZED</code> 单源；重定 40 张截图基线</td><td><code>evidence/quality_baseline.json</code>、<code>tests/test_g84_quality_gates.py</code>、<code>reports/ui-rev26/</code></td></tr>
+<tr><td>CI 配置收紧（终局审计）</td><td>顶部 <code>permissions: contents: read</code>；6 处 checkout 加 <code>persist-credentials: false</code>；其余 5 个 job 补 <code>timeout-minutes</code></td><td><code>.github/workflows/ci.yml</code></td></tr>
+</table>
+
+<h2>4. 链路</h2>
+<blockquote>
+<code>sync()</code> → 生成 <code>budget_deadline</code> → <code>_repository_state</code>（unknown 直接 FAILED）→ bare：<code>_update_bare_mirror</code> / worktree：fetch+merge / 空仓：fetch→EMPTY → 各步超时经 <code>_bounded_network_timeout</code> 裁剪 → 失败分类（<code>CAT_BUDGET</code> 不可重试）→ UI/事件流<br>
+下载校验：按钮点击 → 禁用 → 线程 <code>gcm-verify-download</code> 哈希 → <code>file_verify_checked</code> → 主线程弹窗（关窗后只落日志）→ 按钮恢复<br>
+tag：<code>git tag vX &amp;&amp; git push origin vX</code> → CI 仅 <code>packaging</code>（PyInstaller → zip → health_check → winget 清单校验）
+</blockquote>
+
+<h2>5. 验证证据</h2>
+<table>
+<tr><th>项</th><th>结果</th></tr>
+<tr><td>静态门禁</td><td class="ok">ruff 0 error · mypy Success（162 files）· DRIFT 0 · I18N OK</td></tr>
+<tr><td>定向回归（复审修复后）</td><td class="ok">Ran 168 · OK（<code>evidence/rev26-targeted-r2.log</code>）</td></tr>
+<tr><td>版本/文档守卫</td><td class="ok">Ran 86 · OK（skipped=1）</td></tr>
+<tr><td>全量快集 + 覆盖率（发版门禁）</td><td class="ok">Ran 2536 · 0F · 0E · skip 6 · TOTAL 81%（<code>evidence/rev26-fast-r2.log</code>）</td></tr>
+<tr><td>UI 真点击 / 截图</td><td class="ok">25/25 pass（含 verify 禁用保持 150ms、成功/不一致弹窗、关窗日志隔离）· 40 张基线 verify exit 0</td></tr>
+<tr><td>真实调用（CLI/MCP/HTTP/E2E）</td><td class="ok">CLI 矩阵 8/8 · MCP/HTTP 3 OK + 三跳 PASS · git E2E 冒烟 PASS · dist exe 11/11 PASS（<code>evidence/exe-e2e-rev26.json</code>）</td></tr>
+<tr><td>压测/基准</td><td class="ok">回灌 p50 6.526ms / p95 8.975ms / max 10.934ms / over_100ms 0；64MB 异步校验期间 GUI 最大停顿 14.3ms</td></tr>
+<tr><td>发布</td><td class="ok">Release v9.27.2 已发布；exe 43,993,253B sha256 <code>efbf94ed…f145d3d</code>、zip 84,303,856B sha256 <code>4fbcb644…a5f15d1</code> 与 API digest 一致；独立 <code>curl --noproxy '*'</code> 下载后本地 sha256 再对一致；下载 exe health_check <code>started_ok=true</code>（2305ms）</td></tr>
+<tr><td>独立审查</td><td>四域并行（D1/D2/D3/D4）+ 定向复议；R1 3 份 CHANGES_REQUIRED → 真问题全修（D1-P1 目录误删、D1-P2 本地 upstream、D3 测试缺口、D4 4 项）→ R2 D2/D4 PASS、D1 仅余已驳回 P3 → R3 D1 PASS；误报见 <code>acceptance-rev26.json::false_positives_rebutted</code></td></tr>
+<tr><td>CI 终态</td><td class="ok">main @ <code>2fbabcf</code>（run 49802847958）与 main @ <code>bbb9b97</code>（run 49806736830）两次全绿：三平台 test + slow + fast-smoke + e2e-smoke + perf-baseline；Windows 快集 <code>Ran 2536 · failures=0 errors=0 skipped=12</code>。<span class="err">tag run 49776126199</span> 的 packaging 在“校验已过后打印中文”处失败，Immutable Releases 下 tag 不可移动，保持红</td></tr>
+</table>
+
+<h2>6. 风险与回滚</h2>
+<ul>
+<li><span class="risk">Windows 快集静默退出的根因未最终定位</span>：已通过 <code>sys.excepthook</code> 钩子 + <code>QT_FORCE_STDERR_LOGGING=1</code> 让下一次复现留下遗言；若再出现，日志会指出具体槽/Qt 警告。</li>
+<li><span class="risk">v9.27.2 tag run 红</span>：失败点是 cp1252 打印，校验本身已通过；Immutable Releases 不允许移动 tag 或替换资产，按“发错不重发、下版修复”处理（CHECKLIST §0）。</li>
+<li>发布瞬间服务端下载校验 404（资产传播延迟），由独立下载复验补证；下轮可给 publish 脚本加短重试。</li>
+<li>回滚：<code>git revert f3124f8</code>（特性）/ 重装 v9.27.1 便携包（DB schema 未变）；CI 修复 3 个 commit 可单独 revert；<code>ci.yml</code> 收紧可单独 revert。</li>
+</ul>
+
+<h2>7. 已知限制</h2>
+<ul>
+<li>本地 Python 3.14.3 与 CI 浮动补丁版本（GC 策略差异）仍未对齐，属 backlog 20261201 的 C1 挂起项。</li>
+<li>更新器「校验我下载的文件」在用户选 zip 时仍拿 Release body 首个哈希（exe）比对 → 记入 <code>docs/plans/agent-backlog-20261216.md</code> C6 待下个修复批次。</li>
+<li>物理拔屏、键盘贴靠四方向、NVDA 朗读仍为真人项（beads 13k/cuz 保持开启）。</li>
+</ul>
+
+<h2>8. 测验（自测 10/10）</h2>
+<details><summary>题与答案（先自答再展开）</summary>
+<p><strong>Q1（选择）</strong> 什么情况下 <code>_repository_state</code> 判定为 <code>unknown</code> 并直接 FAILED？<br>A. 无 <code>.git</code> 的半成品 B. 只剩 <code>.git</code> 残片 C. git 探测超时/异常/safe.directory 且目录里可能有用户文件 D. 空目录<br><strong>答案：C</strong></p>
+<p><strong>Q2（判断）</strong> bare 仓库更新走 <code>_update_bare_mirror</code>，worktree 仓库走 fetch/merge，不再被 mirror 开关带偏。<br><strong>答案：真</strong></p>
+<p><strong>Q3（简答）</strong> 单仓时间预算如何保证整体不超支？<br><strong>答案：<code>sync()</code> 生成唯一单调 <code>budget_deadline</code> 贯穿各阶段；<code>_bounded_network_timeout</code> 裁剪每条命令超时与重试；hook/rebase --abort 受剩余预算约束；预算裁剪过的探测失败不写镜像健康缓存。</strong></p>
+<p><strong>Q4（选择）</strong> 预算耗尽的错误类别与可重试性？<br>A. auth 可重试 B. <code>time_budget</code> 不可重试，<code>action_kind=open_settings</code> C. network 可重试 D. other 可重试<br><strong>答案：B</strong></p>
+<p><strong>Q5（判断）</strong> 下载文件校验在主线程执行以保证弹窗同步。<br><strong>答案：假</strong>（后台线程 <code>gcm-verify-download</code> + <code>file_verify_checked</code> 信号；关窗后迟到结果只落日志）</p>
+<p><strong>Q6（简答）</strong> 推 tag 后 CI 会跑哪些 job？<br><strong>答案：5 个测试 job（test/e2e-smoke/fast-smoke/perf-baseline/slow）在 tag 上按 <code>if</code> 跳过，只跑 <code>packaging</code>，且它没有 <code>needs:</code>。</strong></p>
+<p><strong>Q7（选择）</strong> v9.27.2 tag run 的 packaging 为何变红？<br>A. 测试失败 B. <code>gen_winget_manifest.py</code> 在 cp1252 控制台打印中文 <code>UnicodeEncodeError</code> C. 资产缺失 D. 超时<br><strong>答案：B</strong>（修复：强制 stdout/stderr UTF-8；tag 在 Immutable Releases 下不可移动，run 保持红）</p>
+<p><strong>Q8（简答）</strong> Windows 快集 <code>test_themes</code> 后静默 exit 1 的缓解措施及原理？<br><strong>答案：<code>ci_run_fast.py</code> 装 <code>sys.excepthook</code> 打印钩子 + <code>QT_FORCE_STDERR_LOGGING=1</code>。Qt 在 Windows 无控制台时默认把 qWarning/qFatal 写进 OutputDebugString，进程 abort 时 CI 日志无遗言；强制 stderr 后下一次复现会可见。根因未最终定位，记为已缓解。</strong></p>
+<p><strong>Q9（判断）</strong> <code>test_control_fixed_tmp_name_loses_updates</code> 遇到半截 JSON 会使测试失败。<br><strong>答案：假</strong>（<code>JSONDecodeError</code>/<code>UnicodeDecodeError</code> 视为已观察到的数据丢失，断言最终行数 &lt; 240）</p>
+<p><strong>Q10（简答）</strong> 如何确认 GitHub Release 上的 exe 与本地发布产物一致？<br><strong>答案：API digest 与本地产物 sha256 相等 + <code>curl --noproxy '*'</code> 独立下载后本地 sha256 再对 + 对下载产物跑 <code>health_check.py</code>（started_ok/smoke_ms/archive_version）；证据 <code>rev26-download-verify.json</code>、<code>v9272-health-release.json</code>。</strong></p>
+<p><strong>通过标准：</strong>≥8/10 为通过；本人自测 10/10（逐题对照上面正文与证据文件后作答）。</p>
+</details>
+
+</main></body></html>

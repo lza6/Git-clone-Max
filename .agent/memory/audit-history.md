@@ -1,6 +1,6 @@
 ---
 topic: audit-history
-updated: 2026-11-30
+updated: 2026-12-16
 owner: Auditor
 ---
 # 审计历史（audit-history）
@@ -235,3 +235,30 @@ owner: Auditor
 - 产出：`evidence/rev22-head-audit.json`、`evidence/rev23-harvest.json`、
   `docs/验证记录-2026-11-26-Rev22-补审计.md`（两轮）、
   `reports/change-report-20261126-harvest.html`（9 题测验 9/9）、backlog §8、beads `q0j`/`b1j`/`7bo`。
+
+## 2026-12-16 · Rev26 终局审计轮（v9.27.2 发布 + 发布后 CI 修复 + 账本资产收口）
+
+- **范围**：Rev26 交付项（`_repository_state` 五态 / `_update` 真实形态路由 / 单调时间预算 + `CAT_BUDGET` /
+  下载文件校验后台线程 / CI tag 触达 packaging）+ 四轨验收 + 四域独立复审 + v9.27.2 发布 + 发布后 CI 修复链。
+- **交叉复验（本轮实跑）**：`git diff f3124f8..bbb9b97 -- gcm/` = 0 行（发布二进制即当前 `gcm/` 源码，发布后 4 个提交只动
+  `scripts/` 与测试/文档）；`docs/验证记录-20261216.md` 引用的 21 个 evidence 文件逐一存在；Release v9.27.2 非 draft、
+  双资产 API digest 与本地/独立下载 sha256 三方一致；下载 exe `health_check` `started_ok` smoke 2305ms；
+  main CI run 49802847958（2fbabcf）与 49806736830（bbb9b97）连续两轮全绿。
+- **本轮发现的账本缺口（P2/P3，无代码 P0/P1）**：① `workflow_status.md` 仍以 Rev25.1 为当前事实源，未登记 Rev26；
+  ② `audit-history.md` / `verified-scope.md` / `optimization-log.md` / `decisions.md` 缺 Rev26 条目；
+  ③ 无 Rev26 HTML 变更报告与测验；④ `four-track-acceptance.md` 未沉淀本轮 CI 诊断三坑；⑤ 无本轮外部实践 backlog。
+  以上全部当轮补齐（见下「产出」）。
+- **发布后 CI 事故（已修复，留档）**：tag run 49776126199 `packaging` job 在
+  `gen_winget_manifest.py --check-version` 打印中文 `[OK]` 时因 Windows 英文 runner cp1252 stdout 抛
+  `UnicodeEncodeError`（校验本身已通过）→ 2d84c27 强制 UTF-8；main run 49776114575 另有两红：
+  macOS 反证对照 `test_control_fixed_tmp_name_loses_updates` 半截 JSON `JSONDecodeError` → 2d84c27 按「已观察到数据丢失」处理；
+  windows-latest 快集在 `test_themes` 第二用例后静默 exit 1（rev25.1 起偶发）→ 38e87ef 槽异常打印钩子（无效）
+  → 2fbabcf `QT_FORCE_STDERR_LOGGING=1`（Qt 无控制台时 qWarning/qFatal 走 OutputDebugString，abort 无遗言；本地 qFatal 验证变量生效）
+  → main 连续两轮全绿。tag `v9.27.2` 因 Immutable Releases 不可移动，该 tag run 保持红（已登记 known-issues）。
+- **教训**：① CI 上「静默退出且无 traceback」优先怀疑原生 abort/qFatal，先让日志可见（`QT_FORCE_STDERR_LOGGING=1` + 槽异常钩子）
+  再谈根因；② PyQt6 6.11 回调内未捕获异常默认静默终止进程（本地 exit 127，CI 报 exit 1）——
+  装 `sys.excepthook` 后 PyQt 改为调用它并继续；③ 发布脚本的发布后下载校验会撞 404（传播延迟），独立下载复验是权威口径；
+  ④ 断言里 `json.loads` 反证对照必须容忍半截 JSON，否则平台时序差异会把它变成红灯。
+- **产出**：`workflow_status.md` Rev26 节、`.agent/memory/{audit-history,verified-scope,optimization-log,decisions,known-issues,tested-scope,change-index}.md`、
+  `docs/验证记录-20261216.md` §5、`reports/change-report-20261216-rev26.html`（10 题测验）、`evidence/rev26-quiz.json`、
+  `docs/plans/agent-backlog-20261216.md`、`.agent/skills/four-track-acceptance.md` 新增 CI 诊断坑。

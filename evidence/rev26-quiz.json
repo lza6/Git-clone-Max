@@ -1,0 +1,31 @@
+{
+  "report": "reports/change-report-20261216-rev26.html",
+  "total": 10,
+  "correct": 10,
+  "score": 1.0,
+  "passed": true,
+  "answers": {
+    "q1_unknown_state": "C",
+    "q2_route_by_real_shape": true,
+    "q3_budget_chain": "sync() 生成唯一单调 budget_deadline 贯穿各阶段；_bounded_network_timeout 裁剪命令超时与重试；hook/rebase --abort 受剩余预算约束；预算裁剪过的探测失败不写镜像健康缓存",
+    "q4_budget_category": "B",
+    "q5_verify_on_main_thread": false,
+    "q6_tag_runs_only_packaging": "5 个测试 job 在 tag 上按 if 跳过，只跑 packaging，且它没有 needs:",
+    "q7_tag_red_cause": "B",
+    "q8_windows_silent_exit_mitigation": "ci_run_fast.py 装 sys.excepthook 打印钩子 + QT_FORCE_STDERR_LOGGING=1；Windows 无控制台时 Qt 默认把 qWarning/qFatal 写 OutputDebugString，进程 abort 时日志无遗言；根因未最终定位，记为已缓解",
+    "q9_torn_json_fails_test": false,
+    "q10_release_equivalence": "API digest 与本地产物 sha256 相等 + curl --noproxy '*' 独立下载后本地 sha256 再对 + 对下载产物跑 health_check.py；证据 rev26-download-verify.json / v9272-health-release.json"
+  },
+  "key": {
+    "q1_unknown_state": "C",
+    "q2_route_by_real_shape": true,
+    "q3_budget_chain": "sync() 生成唯一单调 budget_deadline 贯穿各阶段；_bounded_network_timeout 裁剪命令超时与重试；hook/rebase --abort 受剩余预算约束；预算裁剪过的探测失败不写镜像健康缓存",
+    "q4_budget_category": "B",
+    "q5_verify_on_main_thread": false,
+    "q6_tag_runs_only_packaging": "5 个测试 job 在 tag 上按 if 跳过，只跑 packaging，且它没有 needs:",
+    "q7_tag_red_cause": "B",
+    "q8_windows_silent_exit_mitigation": "ci_run_fast.py 装 sys.excepthook 打印钩子 + QT_FORCE_STDERR_LOGGING=1；Windows 无控制台时 Qt 默认把 qWarning/qFatal 写 OutputDebugString，进程 abort 时日志无遗言；根因未最终定位，记为已缓解",
+    "q9_torn_json_fails_test": false,
+    "q10_release_equivalence": "API digest 与本地产物 sha256 相等 + curl --noproxy '*' 独立下载后本地 sha256 再对 + 对下载产物跑 health_check.py；证据 rev26-download-verify.json / v9272-health-release.json"
+  }
+}

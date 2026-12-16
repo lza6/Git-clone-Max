@@ -1,11 +1,23 @@
 ---
 topic: verified-scope
-updated: 2026-11-30
+updated: 2026-12-16
 owner: Verifier
 ---
 # 已验证范围（verified-scope）
 
-## 最新（2026-11-30，Rev23 / v9.25.0 发布轮）
+## 最新（2026-12-16，Rev26 / v9.27.2 发布轮）
+
+本轮全部验证结论与命令见 `docs/验证记录-20261216.md`（单一事实源，不在本文件复制全表）；
+机器可读证据：`evidence/acceptance-rev26.json`、`evidence/ui-click-rev26.json`、`evidence/exe-e2e-rev26.json`、
+`evidence/realcalls-cli-matrix-rev26.json`、`evidence/rev26-download-verify.json`、`evidence/v9272-health-release.json`。
+结论摘要：UI 真点击 25/25 · 截图 40 张基线重定 verify 0 · CLI 矩阵 8/8 + quickstart 3 OK + MCP 三跳 PASS ·
+dist exe E2E 11/11（真克隆/二次 fetched/真下载 15,630,336B/GUI）· 快集 2536·0F·0E·skip6·81% ·
+CI main run 49802847958 / 49806736830 连续全绿（三平台 + slow + e2e + fast + perf）· Release 服务端 digest 与独立下载 sha256 一致 ·
+下载 exe 真实启动 smoke 2305ms · 独立复审四域 PASS（D1 3 轮 / D2 2 轮 / D3 1 轮 / D4 2 轮）。
+未验证：真机 soak（5vj.3）、多显示器/读屏/触摸（13k/cuz）、tag `v9.27.2` 自身 CI（Immutable 不可重跑）、
+windows-latest 静默退出根因（已加日志可见性，连续两轮绿）。
+
+## 2026-11-30（Rev23 / v9.25.0 发布轮）
 
 本轮全部验证结论与命令见 `docs/验证记录-2026-11-30-Rev23.md`（单一事实源，不在本文件复制全表）；
 机器可读证据：`evidence/rev23-b4b5.json`、`evidence/v9250-health.json`、`evidence/v9250-bench-resize.json`。

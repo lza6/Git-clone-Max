@@ -1,6 +1,6 @@
 ---
 topic: change-index
-updated: 2026-11-26
+updated: 2026-12-16
 owner: memory-keeper
 ---
 # 变更索引（change-index）
@@ -174,3 +174,4 @@ owner: memory-keeper
 | `gcm/ui/update_flow.py` / `gcm/ui/main_window.py` | 校验下载文件改后台线程（`gcm-verify-download` + `file_verify_checked` 信号）；`_can_show_modal` 叠加 `not _close_requested`；`_emit_log` 关窗后只写日志模型、不再武装渲染定时器 | v9.27.2 | `test_g80_verify_file`(17)；线程/关闭路径改动必跑；`_emit_log` 提前 return 依赖 `self.log.append` 在前 |
 | `.github/workflows/ci.yml` / `scripts/gen_winget_manifest.py` / `docs/RELEASE_CHECKLIST.md` | tag push 只跑 packaging；winget 清单新增 `--check-version`（忽略非可复现的 InstallerSha256）；清单要求先推 main 再 `git tag && git push origin vX` | v9.27.2 | `test_publish.TestReleaseWorkflowTriggers`(3) + `test_g80_winget_manifest`(8)；改 job 集合/触发条件必跑 |
 | `evidence/quality_baseline.json` / `tests/test_g84_quality_gates.py` | 发版重定棘轮基线（163 模块，超限 6）；超限集合断言改读 `dev_metrics.ACCEPTED_OVERSIZED` 单源 | v9.27.2 | 发版必 `quality_delta.py --update-baseline`，否则棘轮误报 |
+| `scripts/ci_run_fast.py` / `scripts/gen_winget_manifest.py` / `tests/test_g69_regressions.py` | 发布后 CI 修复：`ci_run_fast` 装 Qt 槽异常打印钩子 + `QT_FORCE_STDERR_LOGGING=1`（PyQt6 槽异常静默终止进程 / Qt 无控制台 qFatal 无遗言）；winget 脚本 stdout/stderr 强制 UTF-8（cp1252 打印中文 `UnicodeEncodeError`）；`test_control_fixed_tmp_name_loses_updates` 半截 JSON 视为已观察到丢失 | 2d84c27/38e87ef/2fbabcf | 改 CI 运行器/清单脚本不再触发 `test_g80_winget_manifest`、`test_publish`、快集 |

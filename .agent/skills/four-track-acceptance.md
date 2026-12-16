@@ -37,6 +37,20 @@
 10. **复审进程活着 ≠ 复审完成**：后台超时会留下 0 字节输出；完成判据是文件非空且含
    明确 Verdict，`claude -p` 用 stdin 文件重定向 + 足够超时。
 
+11. **CI 上「静默退出、无 traceback、faulthandler 也没输出」优先按原生 abort / qFatal 处理**（2026-12-16 实测）：
+    Qt 在 Windows 无控制台（CI 重定向管道）时把 qWarning/qFatal 写进 OutputDebugString，qFatal abort 后日志空无一字
+    → `ci_run_fast.py` 设 `QT_FORCE_STDERR_LOGGING=1` 强制 stderr（本地 `qFatal` 复现：不加变量看不到消息，加了能看到）。
+    另：PyQt6 6.11 在无自定义 `sys.excepthook` 时遇到槽内未捕获异常会静默终止进程（本地 exit 127 / windows runner 报 exit 1）——
+    装一层打印 `sys.excepthook` 后 PyQt 会走它并继续。先让日志可见，再谈根因；不删测试、不跳测试。
+12. **Windows runner 是 cp1252 控制台**：任何会在 CI 打印中文的脚本（不止 `cli.py`）入口都要
+    `sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")`，否则校验通过后打印 `[OK] …中文…` 时
+    `UnicodeEncodeError` 把绿灯变红灯（v9.27.2 tag 的 packaging 实测：所有检查都过了，死在一行 print）。
+13. **Immutable Releases 下，已发布 tag 的 CI 红不可回溯**：tag 指向的旧 commit 没有修复，`gh run rerun` 也救不了；
+    packaging job 的修复验证改在 main 上 `gh workflow_dispatch`（或下一次 main push），并把 tag run 的失败原因写进
+    `docs/验证记录-*.md` 与 `known-issues.md`。别为了绿去挪 tag / 改资产。
+14. **反证对照测试（negative control）的断言要容忍竞态的每一种表现**：固定 tmp 名互撞除了丢更新，还可能留下半截 JSON；
+    `json.loads` 的 `JSONDecodeError` 本身也是「已观察到数据损坏」，要按丢失处理，否则 macOS CI 会把有效反证报成用例错误。
+
 ## 汇总
 
 四轨全 PASS → `evidence/acceptance-<rev>.json`（含 findings_fixed 与

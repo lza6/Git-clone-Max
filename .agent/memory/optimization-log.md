@@ -1,6 +1,6 @@
 ---
 topic: optimization-log
-updated: 2026-11-03
+updated: 2026-12-16
 owner: Builder
 ---
 # 优化记录与基线（optimization-log）
@@ -54,3 +54,13 @@ owner: Builder
 |---|---|---|
 | `bench_resize`（8 尺寸 × 3 字号） | over_budget 0 · first_frame_moves 0 · late_moves 0 · reflow 7–11ms | B4 布局改动后无回归；`evidence/v9250-bench-resize.json` |
 | `bench_scale`（500/1000/3000 仓） | 3000 仓 list_repos 14.88ms · page50 0.69ms · LIKE 5.08ms · set_rows 6.57ms；prune@100k 238.4ms | 一次性灌库 6.6s 属建库成本；`evidence/rev23-b4b5.json` |
+
+## Rev26（2026-12-16）基准
+
+| 基准 | 结果 | 备注 |
+|---|---|---|
+| 结果行回灌 `bench_result_flush.py --rows 500` | p50 6.526ms · p95 8.975ms · max 10.934ms · over_100ms 0 · progress_widgets 0 | 无回归，不优化；`evidence/rev26-bench-result-flush.json` |
+| 64MB 下载文件校验（后台线程） | 直接哈希 53.9ms · 点击到弹窗 77.7ms · GUI 最大停顿 14.3ms（p95 11.1ms）· 按钮禁用/恢复、成功弹窗 | 同步哈希 64MB 曾冻结 GUI 约 50ms+；异步后最大停顿进 16.7ms 帧预算；`evidence/rev26-bench-verify-async.json` |
+| 快集规模 | 本机 2536 例 · 0F · 0E · skip6 · 81%（含 coverage，~9 min）；CI windows 2536 例 · 0F · 0E · skip12 | `evidence/rev26-fast-r2.log`；CI run 49802847958 |
+| 产物 | exe 43,993,253B（较 v9.27.1 +35,502B）· portable.zip 84,303,856B（+57,779B，488 条目） | 终版（复审修复后）重建；`evidence/v9272-health-local.json` |
+| 启动冒烟 | 本机 health smoke 1803ms；Release 独立下载产物 smoke 2305ms | `evidence/v9272-health-local.json`、`evidence/v9272-health-release.json` |

@@ -1,6 +1,6 @@
 ---
 topic: decisions
-updated: 2026-11-26
+updated: 2026-12-16
 owner: memory-keeper
 ---
 # 关键决策与理由（decisions）
@@ -336,3 +336,37 @@ AST 只统计 `Attribute` / `Name` / `getattr(obj, "名字")`，注释与字符�
   -32601 使 modern 客户端探测即时回退。触发条件记录在 backlog/report。
 - **D54 bulk（扫描/导入）不回写 last_sync_at**：只有引擎同步刷「最近同步」；
   重扫不得把「从未同步」洗成「刚同步」（R1 评审采纳）。
+
+## Rev26（2026-12-16，预算贯穿 / Git 状态恢复 / 校验异步 / tag 触达打包）
+
+- **D55 时间预算耗尽归独立类别 `CAT_BUDGET`（不可重试，`action_kind=open_settings`）**：
+  预算不是网络故障，自动重投只会撞同一份预算；`sync()` 生成唯一单调 deadline，
+  贯穿 clone 降级 / 镜像探测 / update / 空树 / 子模块 / merge / hook 收尾，
+  不每步重置。`_is_budget_text` 中英文识别（自带 `.lower()`），单源仍在
+  `app/errors.classify_error`。守卫：`tests.test_core.TestRepositoryBudget`(16)。
+- **D56 `_repository_state` 五态，未知永不清理**：git 探测超时 / 异常 / `safe.directory`
+  或 `.git` 存在且目录里有用户文件 → `unknown`，`_sync_inner` 直接 FAILED 不碰目录；
+  `invalid` 只在「无用户文件可清」（`.git` 半成品 / 仅 `.git` 残片 / 父仓库子目录）时
+  才允许清理重建。`_git_out` 带 `-c core.longpaths=true`；`_rmtree_readonly` 兜底清只读位。
+  动机：任意 git 失败都判 invalid 会删掉用户目录（独立复审 D1-P1）。
+- **D57 `_update` 按真实仓库形态路由，不按 `self.mirror` 开关**：bare →
+  `_update_bare_mirror`（镜像回退仅 `origin`）；worktree → fetch/merge；空仓库先 fetch
+  再判 ff/EMPTY；`_resolve_remote_ref` 用 `%(upstream:short)`（`remote=="."` 返回分支短名，
+  不再拼出 `./main`）；`_head_sha/_remote_head` 加 `--verify` + 40/64 hex 校验，
+  空 bare 的 `HEAD` 回显不再当提交。
+- **D58 下载文件校验用后台 daemon 线程 + `file_verify_checked` 信号**：哈希在
+  `gcm-verify-download` 线程，结果回 GUI 线程；关窗后 `_can_show_modal` 叠加
+  `not _close_requested`，迟到结果只落日志；`_emit_log` 关闭后直接 return 不再武装
+  渲染定时器（G69-18 同型崩溃防线）。线程启动失败要恢复按钮/状态并告警。
+- **D59 CI 的 tag push 只跑 `packaging`**：5 个测试 job 在 tag 上 skip-if，`packaging`
+  无 `needs:`；`gen_winget_manifest --check-version` 忽略不可复现的 `InstallerSha256`；
+  `RELEASE_CHECKLIST` 明确先推 main 再 `git tag && git push origin vX`。
+- **D60 windows-latest 快集静默退出的处置（根因未定案，不删/不跳测试）**：
+  先加诊断可见性——`ci_run_fast.py` 装 `sys.excepthook` 槽异常打印钩子（PyQt6 6.11
+  无自定义 hook 时槽内未捕获异常会静默终止进程，本地 exit 127 / CI exit 1），并设
+  `QT_FORCE_STDERR_LOGGING=1`（Qt 无控制台时 qWarning/qFatal 写 OutputDebugString，
+  abort 无遗言；本地 qFatal 实测验证）。加后 main 连续两轮全绿；不为此把 tag
+  `v9.27.2` 挪动（Immutable Releases），也不为了绿而改测试。
+- **D61 像素基线按「当前代码产物」重定 40 张**：旧基线（0d21097）与其自身代码不一致
+  （同 commit 临时工作树复跑同样差 31.8%，旧 1440×900 缺常驻快捷填充行），
+  结论是基线过期而非画面回归；重定并留 known-issues 记录，不反向改 UI 去迁就旧图。
