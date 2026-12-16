@@ -162,6 +162,14 @@ def main() -> int:
 _totals = {"run": 0, "fail": 0, "err": 0, "skip": 0}
 
 
+class _TracingResult(unittest.TextTestResult):
+    """每个用例开始前打一行 id：进程被原生崩溃带走时，最后一行就是肇事用例。"""
+
+    def startTest(self, test):
+        print(f"[ci_run_fast] test {test.id()}", flush=True)
+        super().startTest(test)
+
+
 def _run_one(stem: str, loader, failed_modules: list[str]) -> None:
     """跑单个模块。
 
@@ -195,7 +203,7 @@ def _run_one(stem: str, loader, failed_modules: list[str]) -> None:
 
     suite = loader.loadTestsFromModule(mod)
     result = unittest.TextTestRunner(
-        verbosity=1, buffer=False).run(suite)
+        verbosity=1, buffer=False, resultclass=_TracingResult).run(suite)
 
     _totals["run"] += result.testsRun
     _totals["fail"] += len(result.failures)
