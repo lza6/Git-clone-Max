@@ -276,3 +276,12 @@ owner: Auditor
   - beads：`7bo` 实已随 v9.26.0 交付 → closed；新增 `3lm`（windows 静默退出）、`268`（更新器 zip digest）。
 - **反驳记录**：WF-1（技能检查记录）经核验不成立（Rev20 节属历史快照，Rev23 已记录 12 技能结论）；其余 30 条 confirmed。CI-1/VERIFY-1 为既有代码真缺陷，本轮修复。
 - **产出**：`docs/验证记录-20261217.md`、`changelog.d/{serve-duplicate-bind-win32,select-tests-cp1252-utf8}.fixed.md`、`reports/change-report-20261216-rev26.html` 修订、`evidence/{realcalls-rev17.json,rev21-quickstart.json}` 刷新。
+
+## 2026-12-17 · Rev27 / v9.27.3（C6 修复 + 独立审查 + 发布）
+- **范围**：beads `268`（backlog C6）实现与发布前独立审查：Workflow `rev27-v9273-release-review`（correctness / tests / docs-release 三维并行 + 逐条反驳式核验，5 agent）。
+- **审查结论**：correctness 0 条；tests 2 条（1 major + 1 minor）；docs-release 5 条（均 minor）—— 7 条全部确认成立并修复。
+  - major：C6 新测没覆盖生产路径（`digests_out` 只在注入 fetcher 分支被测；`check_now` worker→`on_checked` 接线未测）→ 补 `test_default_path_fills_digests_out_without_fetcher`（mock `urllib.request.urlopen`）与 `TestCheckNowDigestsWiring.test_worker_digests_reach_last_release_digests`；负控 4 项全红。
+  - minor：同名优先级夹具无法区分同名/扩展名回退且反斜杠路径 POSIX 失效 → 加排序更靠前的同扩展名资产 + `tempfile` 路径；`change-index` 计数 9→8 / 15→17；`test_ledger` S53 17→23；`RELEASE_CHECKLIST` 校验例数 17→25；backlog 第 33 行旧总结；`evidence/exe-e2e-rev27.json` 宿主路径脱敏。
+- **教训**：①「有 digests_out 测试」≠「生产路径有测试」——默认网络分支（`fetcher=None`）必须单独 mock `urlopen` 覆盖；② 同名/扩展名回退夹具要让两条路径给出**不同**期望值才有区分度；③ 证据 JSON 含宿主绝对路径会随 commit 公开，生成后要脱敏。
+- **发布**：`9eaad14` → main CI 49912372989 success → tag `v9.27.3` CI 49914759920 success（首次 tag 打包绿）→ Release 485518023 → 独立 gh 下载双资产 sha 与 API digest 一致、下载 exe smoke 1802ms；bead `268` closed（51 项：45 closed / 5 open / 1 in_progress）。
+- **产出**：`docs/验证记录-20261217-Rev27.md`、`evidence/{rev27-c6-realdata,exe-e2e-rev27,ui-click-rev27,rev27-download-verify,v9273-health-*,rev27-coverage.txt,rev27-ci-main}.json`、`changelog.d/_archive/9.27.3/`（4 碎片）。

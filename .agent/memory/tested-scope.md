@@ -535,3 +535,15 @@ EPIPE 还是 ECONNRESET 是 OS 内核时序决定的，同一平台都会变。�
 - 新修 2：`scripts/select_tests.py` 入口 stdout/stderr 强制 UTF-8（cp1252 控制台打中文不再 `UnicodeEncodeError`）；守卫 `tests.test_g84_quality_gates.TestSelectTests.test_cp1252_console_does_not_break_cn_output`（`PYTHONIOENCODING=cp1252` 子进程 exit 0）；负控：同环境直接 `print` 中文复现异常。
 - CI 终态（当时）：main @ `3d817c8` run 49828638777 success（windows 一次过；macos 两次 runner 分配取消后 rerun 绿）；`051f602` 的 run 49821272172 windows 在 `test_themes` 静默 exit 1 连续两次（051f602 与 3d817c8 之间唯一失败）。
 
+## 2026-12-17 · Rev27 / v9.27.3（C6 更新校验按资产 digest + 发布）
+- 定向（7 模块，含 C6 新测）113 例：`unittest tests.test_g44_url_updater tests.test_g80_verify_file tests.test_rev17_release_fetch tests.test_g76_wiring tests.test_g75_update_flow tests.test_update_auto tests.test_themes` → Ran 113 OK（`evidence/rev27-targeted.log`，审查修复后复跑）。
+- 版本/文档/守卫集 215 例：`unittest tests.test_g66_patch tests.test_g67_docs_freshness tests.test_g81_changelog tests.test_g80_hygiene tests.test_g84_bump_version tests.test_g84_quality_gates tests.test_g79_repo_hygiene tests.test_g80_boundaries tests.test_g80_contract tests.test_g69_regressions tests.test_publish` → Ran 215 OK (skipped=1)（`evidence/rev27-postbump-guards.log`）。
+- 快集全量 + 覆盖率（审查修复后）：`coverage run --source=gcm scripts/ci_run_fast.py` → **Ran 2555 · 0F · 0E · skip6**；`coverage report` → TOTAL 22169 3696 5764 1011 **81%**（`evidence/rev27-fast.log`、`evidence/rev27-coverage.txt`）。
+- 静态/漂移：`ruff check gcm` 0；`mypy gcm` 162 files Success；`doc_drift_check.py` DRIFT 0；`changelog.py check` 102 条 0 碎片；`gen_winget_manifest.py --check` OK；`build_portable_zip.py --check` OK。
+- 负控（4 项，均预期红）：worker 去掉 `digests_out=` → `TestCheckNowDigestsWiring` 1 failure；`updater` 无 fetcher 分支去掉 `digests_out.update` → `test_default_path_fills_digests_out_without_fetcher` 1 failure；删 `expected_sha_for_file` 同名分支 → `test_same_name_wins_case_insensitively` 1 failure；去大小写折叠 → 同用例 1 failure（改后已还原）。
+- 活数据复现：真实 v9.27.2 Release 的 zip sha `4fbcb644…`，旧逻辑预期（body 首个 sha = exe `efbf94ed…`）→ mismatch；新逻辑按资产名取 API digest → match（`evidence/rev27-c6-realdata.json`）。
+- 真实 E2E/验收：dist exe E2E 11/11（`evidence/exe-e2e-rev27.json`，已脱敏）；UI 点击 25/25（`evidence/ui-click-rev27.json`）；`realcalls_rev17.py` VERDICT PASS（握手 9.27.3）、`realcalls_quickstart.py` 3 OK（`evidence/realcalls-rev17.json`、`rev21-quickstart.json` 刷新）；本地 health `started_ok=true` smoke 1803ms（`evidence/v9273-health-local.json`）。
+- 构建：exe 44,004,469B sha `790d8881…c67eea`；portable.zip 84,322,477B（488 条目）sha `d247790e…0de6d5f`。
+- 发布与 CI：main `9eaad14` → run 49912372989 success（三平台 test 一次过 + e2e/fast/slow/perf）；tag `v9.27.3` → run 49914759920 success（packaging；tag 打包首次全绿）；Release 485518023；独立 `gh release download`（经本机 HTTPS_PROXY；直连 `curl --noproxy '*'` 被重置）双资产 sha256 与 API digest 一致，下载 exe health `started_ok` smoke 1802ms（`evidence/rev27-download-verify.json`、`v9273-health-release.json`）。
+- 未重跑：全量 discover（本轮只改 C6 三处 + tests，快集 2555 已含全部改动模块）；70MB 级 discover 由 CI slow job 覆盖。
+

@@ -1,0 +1,42 @@
+{
+  "tag": "v9.27.3",
+  "release_id": 485518023,
+  "url": "https://github.com/lza6/Git-clone-Max/releases/tag/v9.27.3",
+  "is_draft": false,
+  "published_at": "2026-12-16T22:00:46Z",
+  "assets": [
+    {
+      "name": "Git-clone-Max-portable.zip",
+      "size": 84322477,
+      "api_digest": "sha256:d247790e3c2983e91940388d0404396614ec6cebafc259e1ab4b3f1fc0de6d5f",
+      "downloaded_size": 84322477,
+      "downloaded_sha256": "d247790e3c2983e91940388d0404396614ec6cebafc259e1ab4b3f1fc0de6d5f",
+      "size_match": true,
+      "sha256_match": true,
+      "state": "uploaded"
+    },
+    {
+      "name": "Git-clone-Max.exe",
+      "size": 44004469,
+      "api_digest": "sha256:790d88811898b9a33de11cc400409d3201e7cecd788b053bbdcb4e1d0cc67eea",
+      "downloaded_size": 44004469,
+      "downloaded_sha256": "790d88811898b9a33de11cc400409d3201e7cecd788b053bbdcb4e1d0cc67eea",
+      "size_match": true,
+      "sha256_match": true,
+      "state": "uploaded"
+    }
+  ],
+  "download_method": "gh release download v9.27.3 --repo lza6/Git-clone-Max（经本机 HTTPS_PROXY=http://127.0.0.1:10808；直连 curl --noproxy '*' 此刻被重置/超时）",
+  "health_check": "evidence/v9273-health-release.json",
+  "health_summary": {
+    "version": "9.27.3",
+    "archive_version": "9.27.3",
+    "started_ok": true,
+    "repos_db_created": true,
+    "smoke_ms": 1802,
+    "exe_sha256": "790d88811898b9a33de11cc400409d3201e7cecd788b053bbdcb4e1d0cc67eea",
+    "zip_sha256": "d247790e3c2983e91940388d0404396614ec6cebafc259e1ab4b3f1fc0de6d5f"
+  },
+  "verified_at": "2026-12-17T06:05:41+08:00",
+  "all_match": true
+}

@@ -81,3 +81,12 @@
   - 发布：commit `f3124f8` → tag `v9.27.2` → Release id `484624694`（exe 43,993,253B / zip 84,303,856B）；独立直连下载双资产 sha256 与 API digest 一致，下载 exe smoke 2305ms（`evidence/rev26-download-verify.json`、`v9272-health-release.json`）。
   - 发布后 CI 修复：`2d84c27`（winget 清单 UTF-8 + 半截 JSON 反证容忍）、`38e87ef`/`2fbabcf`（ci_run_fast 槽异常钩子 + `QT_FORCE_STDERR_LOGGING=1`）→ main run 49802847958 全绿；`bbb9b97` 文档回填 → 49806736830 全绿。tag run 49776126199 红在打印中文 cp1252（发布后不可移动，记录 known-issues）。
   - 终局审计：补 workflow_status/memory/技能坑 11–14、`reports/change-report-20261216-rev26.html` + `evidence/rev26-quiz.json`（10/10）、`docs/plans/agent-backlog-20261216.md`；`5f853c1` CI 最小权限 + checkout 不留凭据 + job 超时；`3d817c8` 快集逐用例 id 追踪；`051f602` 补记。main 终态 run 49814105071（`1805873`）与 49828638777（`3d817c8`，macos 经 rerun）全绿。
+
+## 2026-W51（2026-12-14 ~ 2026-12-20）
+
+- **2026-12-17 · Rev27 交付（v9.27.3）：C6 更新校验按资产 digest + 发布闭环**
+  - 交付（beads `268` closed）：更新检查收集最新 Release 每个资产的 API digest（`sha256:<hex>` 去前缀；null 回退 body 同扩展名行）；「校验我下载的文件」按所选文件：同名（大小写不敏感）→ 同扩展名（兼容 `foo (1).zip`）→ body 首个 sha 兜底；`check_latest_with_sha(..., digests_out=)` 保持五元组，`check_now`/`on_checked` 接线，`verify_downloaded_file` 基线 = `_last_release_sha` 或 `_last_release_digests`。
+  - 活数据复现：真实 v9.27.2 zip（sha `4fbcb644…`）旧逻辑预期 body 首个 sha（exe）→ mismatch；新逻辑按资产名取 digest → match（`evidence/rev27-c6-realdata.json`）。
+  - 门禁与验收：定向 113 OK / 守卫 215 OK skip1 / 快集 **2555 · 0F · 0E · skip6 · 81%**；ruff 0 / mypy 162 Success / DRIFT 0；UI 真点击 25/25、dist exe E2E 11/11、真调用 MCP 握手 9.27.3 + quickstart 3 OK、本地 health smoke 1803ms；独立审查 7 条（1 major + 6 minor）全部修复（补 fetcher=None 生产路径与 check_now 接线两例 + 同名优先级夹具 + 文档计数/证据脱敏）。
+  - 发布：commit `9eaad14` → main CI run 49912372989 success（三平台一次过）→ tag `v9.27.3` CI run 49914759920 success（tag 打包首次全绿）→ Release id 485518023（exe 44,004,469B / zip 84,322,477B）；独立 `gh release download` 双资产 sha256 与 API digest 一致，下载 exe smoke 1802ms。
+  - 聚合碎片 4 条：winget UTF-8、反证对照半截 JSON、`select_tests` cp1252、Windows 第二个 `--serve` 重复绑定 + C6；`tests/test_themes.py` 定时器隔离（`3lm` 仍 open）。
